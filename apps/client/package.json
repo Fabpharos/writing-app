@@ -25,7 +25,8 @@
     "y-codemirror.next": "^0.3.6",
     "y-indexeddb": "^9.0.12",
     "yjs": "^13.6.33",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "@spanreed/sync": "*"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

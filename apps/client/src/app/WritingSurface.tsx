@@ -4,6 +4,8 @@ import type * as Y from 'yjs'
 import { docName } from '../data/docStore'
 import { useYDoc } from '../data/hooks'
 import { Editor } from '../editor/Editor'
+import { SYNC_LABEL } from '../sync/AccountButton'
+import { useSyncState } from '../sync/syncManager'
 import { sessionWords, useSession } from './uiStore'
 import styles from './WritingSurface.module.css'
 
@@ -29,6 +31,7 @@ export function WritingSurface({
   const titleRef = useRef<HTMLInputElement>(null)
   const session = useSession()
   const [statusPinned, setStatusPinned] = useState(false)
+  const syncState = useSyncState((s) => s.state)
 
   // A new chapter opens with its title selected, ready to type over.
   const [initialFocusTitle] = useState(focusTitle)
@@ -39,9 +42,9 @@ export function WritingSurface({
   }, [wantsTitleFocus])
 
   const onWordCount = useCallback(
-    (words: number) => {
+    (words: number, fromElsewhere: boolean) => {
       updateDoc(projectDoc, entry.id, { words })
-      session.record(entry.id, words)
+      session.record(entry.id, words, fromElsewhere)
     },
     [projectDoc, entry.id, session],
   )
@@ -92,7 +95,7 @@ export function WritingSurface({
         )}
         <span className={styles.saved}>
           <Dot />
-          <span>Saved on this device</span>
+          <span>{SYNC_LABEL[syncState]}</span>
         </span>
       </footer>
     </div>

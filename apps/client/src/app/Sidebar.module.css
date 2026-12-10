@@ -299,3 +299,13 @@
   font-weight: 550;
   outline: none;
 }
+
+.inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.footer {
+  margin-top: auto;
+  padding-top: var(--space-5);
+}

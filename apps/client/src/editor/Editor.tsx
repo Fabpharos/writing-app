@@ -15,7 +15,8 @@ interface Props {
   doc: Y.Doc
   placeholderText?: string
   autoFocus?: boolean
-  onWordCount?: (words: number) => void
+  /** `fromElsewhere` is true when the change since the last count came from sync, not typing. */
+  onWordCount?: (words: number, fromElsewhere: boolean) => void
 }
 
 const WORD_COUNT_DELAY_MS = 400
@@ -69,8 +70,14 @@ export function Editor({ doc, placeholderText = 'Start writing…', autoFocus, o
     })
 
     let timer: ReturnType<typeof setTimeout> | null = null
-    const report = () => onWordCountRef.current?.(countWords(ytext.toString()))
-    const scheduleCount = () => {
+    let remoteSinceCount = false
+    const report = () => {
+      onWordCountRef.current?.(countWords(ytext.toString()), remoteSinceCount)
+      remoteSinceCount = false
+    }
+    const scheduleCount = (event: Y.YTextEvent) => {
+      // Edits applied from another device (via sync) aren't "local" transactions.
+      if (!event.transaction.local) remoteSinceCount = true
       if (timer) clearTimeout(timer)
       timer = setTimeout(report, WORD_COUNT_DELAY_MS)
     }

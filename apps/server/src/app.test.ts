@@ -3,7 +3,10 @@ import { app } from './app'
 
 const env = {
   ALLOWED_ORIGINS: 'http://localhost:5173,tauri://localhost',
-  PROJECT_ROOM: {},
+  BETTER_AUTH_URL: 'http://localhost:8787',
+  BETTER_AUTH_SECRET: 'test-secret-that-is-long-enough',
+  SYNC_ROOM: {},
+  DB: {},
 } as unknown as Env
 
 describe('API', () => {
@@ -35,5 +38,31 @@ describe('API', () => {
     const res = await app.request('/api/nope', {}, env)
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ error: 'not_found' })
+  })
+
+  it('refuses sync sockets without a valid ticket', async () => {
+    const res = await app.request(
+      '/sync/library?ticket=forged',
+      { headers: { Upgrade: 'websocket' } },
+      env,
+    )
+    expect(res.status).toBe(401)
+  })
+
+  it('requires a WebSocket upgrade for sync routes', async () => {
+    const res = await app.request('/sync/library', {}, env)
+    expect(res.status).toBe(426)
+  })
+
+  it('exposes the bearer token header to the web app', async () => {
+    const res = await app.request(
+      '/api/health',
+      {
+        method: 'OPTIONS',
+        headers: { Origin: 'http://localhost:5173', 'Access-Control-Request-Method': 'POST' },
+      },
+      env,
+    )
+    expect(res.headers.get('access-control-allow-headers')).toContain('Authorization')
   })
 })

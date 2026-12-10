@@ -8,3 +8,4 @@ apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
 .DS_Store
 Thumbs.db
+.dev-test-account

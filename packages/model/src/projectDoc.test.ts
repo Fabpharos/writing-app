@@ -92,7 +92,7 @@ describe('project doc', () => {
     const doc = new Y.Doc()
     const a = createDoc(doc, { kind: 'chapter', title: 'A', now: t(1) })
     const b = createDoc(doc, { kind: 'chapter', title: 'B', now: t(2) })
-    const order = doc.getMap<Y.Array<string>>('order').get('chapter')!
+    const order = doc.getArray<string>('order:chapter')
     order.delete(0, order.length)
     order.push([b, 'ghost-id', b])
     expect(resolvedOrder(doc, 'chapter')).toEqual([b, a])
@@ -100,6 +100,33 @@ describe('project doc', () => {
 })
 
 describe('two devices editing offline', () => {
+  it('never writes to a doc just by reading it', () => {
+    const doc = new Y.Doc()
+    let updates = 0
+    doc.on('update', () => updates++)
+    readProject(doc)
+    resolvedOrder(doc, 'chapter')
+    expect(updates).toBe(0)
+  })
+
+  it('keeps the order when another device opens the project before it has synced', () => {
+    const pc = new Y.Doc()
+    const a = createDoc(pc, { kind: 'chapter', title: 'A', now: t(1) })
+    const b = createDoc(pc, { kind: 'chapter', title: 'B', after: a, now: t(2) })
+    moveDoc(pc, b, 0)
+    trashDoc(pc, a, t(3))
+    restoreDoc(pc, a)
+    expect(titles(pc)).toEqual(['B', 'A'])
+
+    // The phone shows the project (still empty locally), then receives it.
+    const phone = new Y.Doc()
+    readProject(phone)
+    sync(pc, phone)
+
+    expect(titles(phone)).toEqual(['B', 'A'])
+    expect(titles(pc)).toEqual(['B', 'A'])
+  })
+
   it('keeps chapters created on both devices', () => {
     const pc = new Y.Doc()
     initProject(pc, 'Story', t(0))

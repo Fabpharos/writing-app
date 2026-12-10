@@ -1,5 +1,5 @@
 import { app } from './app'
 
-export { ProjectRoom } from './projectRoom'
+export { SyncRoom } from './syncRoom'
 
 export default app

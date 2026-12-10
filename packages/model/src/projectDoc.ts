@@ -5,7 +5,7 @@ import type { ChapterStatus, DocKind } from './project'
  * Yjs schema for a project's structure. One Y.Doc per project holds:
  *   meta:   Y.Map  { title }
  *   docs:   Y.Map  docId -> Y.Map { kind, title, status, synopsis, words, createdAt, trashedAt }
- *   order:  Y.Map  kind -> Y.Array<docId>   (reading order for chapters, list order for notes)
+ *   order:chapter, order:note:  Y.Array<docId>  (reading order / list order)
  *
  * Chapter/note text lives in separate Y.Docs (one Y.Text "body" each), so opening a
  * project doesn't load every chapter.
@@ -40,17 +40,14 @@ export const newId = (): string => webCrypto.randomUUID().replace(/-/g, '').slic
 
 const metaMap = (doc: Y.Doc) => doc.getMap<unknown>('meta')
 const docsMap = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>('docs')
-const orderMap = (doc: Y.Doc) => doc.getMap<Y.Array<string>>('order')
-
-function orderArray(doc: Y.Doc, kind: DocKind): Y.Array<string> {
-  const orders = orderMap(doc)
-  let arr = orders.get(kind)
-  if (!arr) {
-    arr = new Y.Array<string>()
-    orders.set(kind, arr)
-  }
-  return arr
-}
+/**
+ * Order lists are top-level types ("order:chapter", "order:note"). Top-level types
+ * are identified by name, so every device shares the same list. (Lists nested in a
+ * map would be created separately on each device, and one device's empty list could
+ * replace another's whole order when they sync.) Getting a top-level type also
+ * doesn't write anything to the doc, so reading a project never changes it.
+ */
+const orderArray = (doc: Y.Doc, kind: DocKind) => doc.getArray<string>(`order:${kind}`)
 
 function readEntry(id: string, m: Y.Map<unknown>): DocEntry {
   return {

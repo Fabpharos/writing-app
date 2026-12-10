@@ -55,4 +55,32 @@ On a Mac, use `Cmd` instead of `Ctrl`.
 
 ## Where writing is stored
 
-Everything is saved on the device as you type, in the browser's IndexedDB (the desktop app uses its own built-in browser storage). Each project and each chapter/note is a separate Yjs document, ready for Phase 2 sync.
+Everything is saved on the device as you type, in the browser's IndexedDB (the desktop app uses its own built-in browser storage). Each project and each chapter/note is a separate Yjs document.
+
+Signing in is optional. When signed in, the app syncs through the server: the open project live (every chapter, even unopened ones), and every other project once per session in the background. Edits made offline on several devices merge when they reconnect.
+
+## Running sync locally
+
+First time only, from `apps/server`:
+
+```sh
+# A random secret for signing sessions (kept out of git)
+node -e "console.log('BETTER_AUTH_SECRET=' + require('crypto').randomBytes(32).toString('base64url'))" > .dev.vars
+npm run db:migrate     # creates the local D1 tables
+```
+
+Then run `npm run dev:server` and `npm run dev` from the root, and create an account in the app. To try two devices on one computer, open the app at both `http://localhost:5173` and `http://127.0.0.1:5173`: they're separate origins, so each has its own storage.
+
+End-to-end test against the running server:
+
+```sh
+SPANREED_E2E_URL=http://localhost:8787 npx vitest run --project server e2e
+```
+
+### Deploying the server
+
+1. `npx wrangler d1 create spanreed` and put the returned id in `apps/server/wrangler.jsonc`.
+2. `npx wrangler secret put BETTER_AUTH_SECRET` (a fresh random value).
+3. Set `BETTER_AUTH_URL` and `ALLOWED_ORIGINS` in `wrangler.jsonc` to the real URLs.
+4. `npm run db:migrate:remote -w @spanreed/server`, then `npm run deploy:server`.
+5. Build the client with `VITE_API_URL` set to the Worker's URL.

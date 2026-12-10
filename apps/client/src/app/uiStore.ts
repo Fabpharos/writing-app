@@ -52,17 +52,24 @@ export const useUi = create<UiState>()(
 interface SessionState {
   baseline: Record<string, number>
   current: Record<string, number>
-  record: (docId: string, words: number) => void
+  /** Words from other devices move the baseline, so they don't count as written here. */
+  record: (docId: string, words: number, fromElsewhere?: boolean) => void
 }
 
 export const useSession = create<SessionState>()((set) => ({
   baseline: {},
   current: {},
-  record: (docId, words) =>
-    set((s) => ({
-      baseline: docId in s.baseline ? s.baseline : { ...s.baseline, [docId]: words },
-      current: { ...s.current, [docId]: words },
-    })),
+  record: (docId, words, fromElsewhere = false) =>
+    set((s) => {
+      const previous = s.current[docId]
+      let base = s.baseline[docId]
+      if (base === undefined || previous === undefined) base = words
+      else if (fromElsewhere) base += words - previous
+      return {
+        baseline: { ...s.baseline, [docId]: base },
+        current: { ...s.current, [docId]: words },
+      }
+    }),
 }))
 
 export function sessionWords(s: Pick<SessionState, 'baseline' | 'current'>): number {

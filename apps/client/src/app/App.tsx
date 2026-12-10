@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { docName, requestPersistentStorage } from '../data/docStore'
 import { useDocValue, useYDoc } from '../data/hooks'
 import { ensureFirstProject } from './actions'
+import { SyncController } from '../sync/SyncController'
 import { ProjectView } from './ProjectView'
 import { useUi } from './uiStore'
 
@@ -35,11 +36,14 @@ export function App() {
   if (!ready) return null
 
   return (
-    <ProjectView
-      key={activeProjectId}
-      library={library.doc}
-      projects={projects}
-      projectId={activeProjectId}
-    />
+    <>
+      <SyncController />
+      <ProjectView
+        key={activeProjectId}
+        library={library.doc}
+        projects={projects}
+        projectId={activeProjectId}
+      />
+    </>
   )
 }
