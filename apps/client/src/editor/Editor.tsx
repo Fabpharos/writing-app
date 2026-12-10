@@ -10,6 +10,7 @@ import { useActiveEditor } from './activeEditor'
 import { watchForSnapshots } from './autoSnapshot'
 import { insertNote, insertSceneBreak, toggleWrap } from './commands'
 import { livePreview } from './livePreview'
+import { addWordToDictionary, dictionaryExemptions } from '../spelling/spellcheck'
 import { editorHighlighting, editorTheme } from './theme'
 import { useWritingModes, writingModeExtensions } from './writingModes'
 
@@ -67,6 +68,7 @@ export function Editor({
             { key: 'Mod-Shift-x', run: toggleWrap('~~') },
             { key: 'Mod-Enter', run: insertSceneBreak },
             { key: 'Mod-Alt-m', run: insertNote },
+            { key: 'Mod-Alt-d', run: addWordToDictionary },
             { key: 'Enter', run: insertNewlineAndIndent },
             { key: 'Shift-Tab', run: indentLess },
             ...yUndoManagerKeymap,
@@ -87,6 +89,7 @@ export function Editor({
           }),
           placeholder(placeholderText),
           livePreview,
+          dictionaryExemptions,
           modes.of(writingModeExtensions(useWritingModes.getState())),
           editorTheme,
           editorHighlighting,

@@ -13,6 +13,9 @@ import { copyForAo3 } from '../export/ao3'
 import { Ao3Dialog } from '../export/Ao3Dialog'
 import { StoryDetailsDialog } from '../details/StoryDetailsDialog'
 import { GoalsDialog } from '../goals/GoalsDialog'
+import { DictionaryDialog } from '../spelling/DictionaryDialog'
+import { watchDictionary } from '../spelling/dictionaryStore'
+import { addWordToDictionary } from '../spelling/spellcheck'
 import { MirrorController } from '../mirror/MirrorController'
 import { MirrorDialog } from '../mirror/MirrorDialog'
 import { ExportDialog } from '../export/ExportDialog'
@@ -66,6 +69,8 @@ export function ProjectView({ library, projects, projectId }: Props) {
     markOpened(library, projectId)
   }, [library, projectId])
 
+  useEffect(() => watchDictionary(library), [library])
+
   // Trash older than 30 days is deleted for good when the project opens.
   useEffect(() => {
     if (doc) void purgeExpiredTrash(doc)
@@ -75,6 +80,7 @@ export function ProjectView({ library, projects, projectId }: Props) {
     | { type: 'export' }
     | { type: 'details' }
     | { type: 'goals' }
+    | { type: 'dictionary' }
     | { type: 'mirror' }
     | { type: 'history'; id: string }
     | { type: 'ao3'; html: string }
@@ -193,6 +199,13 @@ export function ProjectView({ library, projects, projectId }: Props) {
     },
     { id: 'export', label: 'Export…', run: actions.openExport },
     { id: 'goals', label: 'Writing goal and streak', run: actions.openGoals },
+    {
+      id: 'add-word',
+      label: 'Add word to dictionary',
+      hint: 'Ctrl+Alt+D · the word at the cursor',
+      run: () => setTimeout(() => runOnEditor(addWordToDictionary)),
+    },
+    { id: 'dictionary', label: 'Dictionary…', run: () => setDialog({ type: 'dictionary' }) },
     ...(isTauri ? [{ id: 'mirror', label: 'Mirror to folder…', run: actions.openMirror }] : []),
     {
       id: 'details',
@@ -334,6 +347,7 @@ export function ProjectView({ library, projects, projectId }: Props) {
           activeDocId={activeEntry?.id ?? null}
         />
         {dialog?.type === 'goals' && <GoalsDialog onClose={() => setDialog(null)} />}
+        {dialog?.type === 'dictionary' && <DictionaryDialog onClose={() => setDialog(null)} />}
         {dialog?.type === 'ao3' && <Ao3Dialog html={dialog.html} onClose={() => setDialog(null)} />}
         <ToastHost />
       </div>

@@ -47,7 +47,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
             type="password"
             autoComplete="current-password"
             required
-            autoFocus
+            data-autofocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

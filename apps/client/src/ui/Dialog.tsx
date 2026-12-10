@@ -14,7 +14,12 @@ export function Dialog({ title, onClose, children, wide }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const restore = document.activeElement as HTMLElement | null
-    panel.current?.querySelector<HTMLElement>('[autofocus], button, input, [tabindex]')?.focus()
+    // `data-autofocus` marks the field to start in; React's own autoFocus would run
+    // before this effect and lose the element to restore focus to on close.
+    const first =
+      panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+      panel.current?.querySelector<HTMLElement>('button, input, [tabindex]')
+    first?.focus()
     return () => restore?.focus?.()
   }, [])
 
