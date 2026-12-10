@@ -109,3 +109,12 @@ One-time setup:
 5. Bump `version` in `tauri.conf.json` before tagging; the updater only offers higher versions.
 
 Unsigned Windows installers show a SmartScreen warning, and macOS builds need an Apple Developer account to be notarised (see PLAN.md, Phase 6).
+
+## History, trash and export
+
+- **Version history** (chapter menu or `Ctrl+K` → Version history): every device keeps snapshots of each chapter when you start editing, every 10 minutes while writing, and when you leave it (kept: the latest 40, then one a day for a year, then one a month). Signed-in projects also get hourly snapshots on the server (R2). Restoring saves the current text to history first.
+- **Trash**: deleted chapters and notes can be restored for 30 days, then they're deleted for good. "Delete forever" and "Empty trash" do it sooner.
+- **Export** (project menu or `Ctrl+K` → Export): Word (.docx), EPUB, a single web page, plain text, or Markdown files. "Everything (backup)" downloads every project as Markdown in one .zip.
+- **Copy for AO3** (chapter menu or `Ctrl+K`): copies the chapter as HTML for the HTML tab of AO3's chapter editor. In exports, every line is its own paragraph, matching how the editor shows it.
+
+Deploying the server now also needs the history bucket: `npx wrangler r2 bucket create spanreed-snapshots`.

@@ -16,6 +16,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type * as Y from 'yjs'
 import { ChevronIcon, MoreIcon, NoteIcon, PlusIcon } from '../ui/icons'
 import { AccountButton } from '../sync/AccountButton'
+import { useDocActions } from './docActions'
 import { IosInstallHint } from './PwaPrompts'
 import { Menu, type MenuItem } from '../ui/Menu'
 import styles from './Sidebar.module.css'
@@ -93,21 +94,7 @@ export function Sidebar(props: Props) {
               />
               Trash ({project.trash.length})
             </button>
-            {trashOpen && (
-              <div className={styles.list}>
-                {project.trash.map((d) => (
-                  <div key={d.id} className={styles.trashItem}>
-                    <span className={styles.label}>{d.title || untitled(d.kind)}</span>
-                    <button
-                      className={styles.restore}
-                      onClick={() => projectDoc && restoreDoc(projectDoc, d.id)}
-                    >
-                      Restore
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            {trashOpen && <TrashList trash={project.trash} projectDoc={projectDoc} />}
           </section>
         )}
 
@@ -117,6 +104,63 @@ export function Sidebar(props: Props) {
         </div>
       </div>
     </nav>
+  )
+}
+
+/**
+ * Trashed chapters and notes. Deleting forever asks once, inline (the button turns
+ * into a confirmation) rather than with a pop-up.
+ */
+function TrashList({ trash, projectDoc }: { trash: DocEntry[]; projectDoc: Y.Doc | null }) {
+  const actions = useDocActions()
+  const [confirming, setConfirming] = useState<string | null>(null)
+  return (
+    <div className={styles.list}>
+      <p className={styles.trashNote}>Deleted for good after 30 days.</p>
+      {trash.map((d) => (
+        <div key={d.id} className={styles.trashItem}>
+          <span className={styles.label}>{d.title || untitled(d.kind)}</span>
+          {confirming === d.id ? (
+            <>
+              <button className={styles.danger} onClick={() => actions.deleteForever(d.id)}>
+                Delete forever
+              </button>
+              <button className={styles.restore} onClick={() => setConfirming(null)}>
+                Keep
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                className={styles.restore}
+                onClick={() => projectDoc && restoreDoc(projectDoc, d.id)}
+              >
+                Restore
+              </button>
+              <button className={styles.restore} onClick={() => setConfirming(d.id)}>
+                Delete
+              </button>
+            </>
+          )}
+        </div>
+      ))}
+      {trash.length > 1 &&
+        (confirming === 'all' ? (
+          <div className={styles.trashItem}>
+            <span className={styles.label}>Delete all {trash.length} forever?</span>
+            <button className={styles.danger} onClick={actions.emptyTrash}>
+              Delete all
+            </button>
+            <button className={styles.restore} onClick={() => setConfirming(null)}>
+              Keep
+            </button>
+          </div>
+        ) : (
+          <button className={styles.emptyTrash} onClick={() => setConfirming('all')}>
+            Empty trash
+          </button>
+        ))}
+    </div>
   )
 }
 
@@ -136,6 +180,7 @@ function ProjectSwitcher({
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
+  const actions = useDocActions()
 
   const rename = (title: string) => {
     setRenaming(false)
@@ -151,6 +196,8 @@ function ProjectSwitcher({
     ...(projects.length > 1 ? [{ separator: true } as const] : []),
     { label: 'Rename project', onSelect: () => setRenaming(true) },
     { label: 'New project', onSelect: onNewProject },
+    { separator: true },
+    { label: 'Export…', onSelect: actions.openExport },
   ]
 
   if (renaming) {
@@ -265,6 +312,7 @@ function DocRow({
   const [menuOpen, setMenuOpen] = useState(false)
   const moreRef = useRef<HTMLButtonElement>(null)
   const move = (to: number) => projectDoc && moveDoc(projectDoc, doc.id, to)
+  const actions = useDocActions()
 
   const items: MenuItem[] = [
     ...(kind === 'chapter'
@@ -277,6 +325,11 @@ function DocRow({
     ...(kind === 'chapter' ? [{ separator: true } as const] : []),
     { label: 'Move up', disabled: index === 0, onSelect: () => move(index - 1) },
     { label: 'Move down', disabled: index === count - 1, onSelect: () => move(index + 1) },
+    { separator: true },
+    { label: 'Version history', onSelect: () => actions.showHistory(doc.id) },
+    ...(kind === 'chapter'
+      ? [{ label: 'Copy for AO3', onSelect: () => actions.copyForAo3(doc.id) }]
+      : []),
     { separator: true },
     {
       label: 'Move to trash',

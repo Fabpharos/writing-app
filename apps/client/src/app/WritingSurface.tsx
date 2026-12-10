@@ -49,8 +49,13 @@ export function WritingSurface({
     [projectDoc, entry.id, session],
   )
 
+  // Enter in the title moves to the text. If the editor hasn't appeared yet (a new
+  // chapter still loading), it takes focus as soon as it does.
+  const [editorFocusPending, setEditorFocusPending] = useState(false)
   const focusEditor = () => {
-    scroller.current?.querySelector<HTMLElement>('.cm-content')?.focus()
+    const editor = scroller.current?.querySelector<HTMLElement>('.cm-content')
+    if (editor) editor.focus()
+    else setEditorFocusPending(true)
   }
 
   const kindLabel = entry.kind === 'chapter' ? `Chapter ${chapterNumber}` : 'Note'
@@ -69,7 +74,8 @@ export function WritingSurface({
         {content?.ready ? (
           <Editor
             doc={content.doc}
-            autoFocus={!wantsTitleFocus}
+            docId={entry.id}
+            autoFocus={!wantsTitleFocus || editorFocusPending}
             onWordCount={onWordCount}
             placeholderText={entry.kind === 'chapter' ? 'Start writing…' : 'Jot it down…'}
           />

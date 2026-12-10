@@ -47,7 +47,11 @@ export class RoomCore {
    */
   private docs = new Map<string, { merged: Uint8Array; pending: Uint8Array[]; entries: number }>()
 
-  constructor(private store: UpdateStore) {}
+  constructor(
+    private store: UpdateStore,
+    /** Called after an update for a doc has been stored (e.g. to take history snapshots). */
+    private onStored?: (docId: string) => void,
+  ) {}
 
   private state(docId: string) {
     let s = this.docs.get(docId)
@@ -132,6 +136,7 @@ export class RoomCore {
     } else {
       this.store.append(docId, update)
     }
+    this.onStored?.(docId)
   }
 }
 

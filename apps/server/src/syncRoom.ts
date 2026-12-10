@@ -1,5 +1,6 @@
 import { RoomCore, type Peer, type UpdateStore } from '@spanreed/sync'
 import { DurableObject } from 'cloudflare:workers'
+import { ROOM_HEADER, SNAPSHOT_INTERVAL_MS, snapshotPrefix } from './rooms'
 
 /*
  * One instance per sync room: `project:<id>` (a project's structure + its chapters
@@ -18,6 +19,8 @@ interface Attachment {
 export class SyncRoom extends DurableObject<Env> {
   private core: RoomCore
   private peers = new WeakMap<WebSocket, Peer>()
+  private roomName: string | null = null
+  private lastSnapshot = new Map<string, number>()
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -28,6 +31,14 @@ export class SyncRoom extends DurableObject<Env> {
       data blob not null
     )`)
     sql.exec('create index if not exists updates_doc on updates (doc_id, seq)')
+    sql.exec('create table if not exists meta (key text primary key, value text not null)')
+    sql.exec('create table if not exists snapshots (doc_id text primary key, at integer not null)')
+    this.roomName =
+      sql.exec<{ value: string }>("select value from meta where key = 'room'").toArray()[0]
+        ?.value ?? null
+    for (const r of sql.exec<{ doc_id: string; at: number }>('select doc_id, at from snapshots')) {
+      this.lastSnapshot.set(r.doc_id, r.at)
+    }
 
     const store: UpdateStore = {
       load: (docId) =>
@@ -48,12 +59,43 @@ export class SyncRoom extends DurableObject<Env> {
         })
       },
     }
-    this.core = new RoomCore(store)
+    this.core = new RoomCore(store, (docId) => this.maybeSnapshot(docId))
+  }
+
+  /** Hourly history: the doc's full state (still opaque Yjs bytes) goes to R2. */
+  private maybeSnapshot(docId: string) {
+    const room = this.roomName
+    if (!room) return
+    const now = Date.now()
+    if (now - (this.lastSnapshot.get(docId) ?? 0) < SNAPSHOT_INTERVAL_MS) return
+    this.lastSnapshot.set(docId, now)
+    this.ctx.storage.sql.exec(
+      'insert into snapshots (doc_id, at) values (?, ?) on conflict (doc_id) do update set at = excluded.at',
+      docId,
+      now,
+    )
+    const state = this.core.current(docId)
+    this.ctx.waitUntil(
+      this.env.SNAPSHOTS.put(`${snapshotPrefix(room, docId)}${now}`, state).catch(
+        (err: unknown) => {
+          console.error('snapshot failed', err)
+          this.lastSnapshot.delete(docId) // try again on the next edit
+        },
+      ),
+    )
   }
 
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected a WebSocket', { status: 426 })
+    }
+    const room = request.headers.get(ROOM_HEADER)
+    if (room && room !== this.roomName) {
+      this.roomName = room
+      this.ctx.storage.sql.exec(
+        "insert into meta (key, value) values ('room', ?) on conflict (key) do update set value = excluded.value",
+        room,
+      )
     }
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)

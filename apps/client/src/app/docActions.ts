@@ -1,0 +1,21 @@
+import { createContext, useContext } from 'react'
+
+/** Actions on chapters/notes that open dialogs owned by ProjectView. */
+export interface DocActions {
+  showHistory: (docId: string) => void
+  copyForAo3: (docId: string) => void
+  openExport: () => void
+  deleteForever: (docId: string) => void
+  emptyTrash: () => void
+}
+
+const noop = () => {}
+export const DocActionsContext = createContext<DocActions>({
+  showHistory: noop,
+  copyForAo3: noop,
+  openExport: noop,
+  deleteForever: noop,
+  emptyTrash: noop,
+})
+
+export const useDocActions = () => useContext(DocActionsContext)

@@ -1,0 +1,103 @@
+import { strFromU8, unzipSync } from 'fflate'
+import { describe, expect, it } from 'vitest'
+import {
+  ao3Html,
+  projectFiles,
+  projectToDocx,
+  projectToEpub,
+  projectToHtml,
+  projectToText,
+  slug,
+  zip,
+  type ExportProject,
+} from './formats'
+
+const project: ExportProject = {
+  title: 'The Lantern Road',
+  chapters: [
+    {
+      id: 'a',
+      title: 'The Letter',
+      status: 'done',
+      markdown: 'She *never* went back.\nNot once.\n\n***\n\nLater.',
+    },
+    { id: 'b', title: '', markdown: 'Wren & Aster <3' },
+  ],
+  notes: [{ id: 'n', title: 'Characters', markdown: '**Wren**: eleven years late.' }],
+}
+
+describe('AO3 HTML', () => {
+  it('uses paragraphs, emphasis and <hr /> scene breaks', () => {
+    expect(ao3Html('She *never* went back.\nNot once.\n\n***\n\nLater.')).toBe(
+      '<p>She <em>never</em> went back.</p>\n<p>Not once.</p>\n<hr />\n<p>Later.</p>',
+    )
+  })
+
+  it('escapes special characters', () => {
+    expect(ao3Html('Wren & Aster <3')).toBe('<p>Wren &amp; Aster &lt;3</p>')
+  })
+})
+
+describe('plain text and HTML', () => {
+  it('numbers untitled chapters', () => {
+    const text = projectToText(project)
+    expect(text).toContain('Chapter 2')
+    expect(text).toContain('* * *')
+    expect(text).not.toContain('*never*')
+  })
+
+  it('produces a standalone HTML book', () => {
+    const html = projectToHtml(project)
+    expect(html).toContain('<title>The Lantern Road</title>')
+    expect(html).toContain('<h1>The Letter</h1>')
+  })
+})
+
+describe('Markdown zip', () => {
+  it('writes numbered chapters, notes and project.json', () => {
+    const files = unzipSync(zip(projectFiles(project, 'the-lantern-road/')))
+    expect(Object.keys(files).sort()).toEqual([
+      'the-lantern-road/chapters/01-the-letter.md',
+      'the-lantern-road/chapters/02-chapter.md',
+      'the-lantern-road/notes/characters.md',
+      'the-lantern-road/project.json',
+    ])
+    const ch1 = strFromU8(files['the-lantern-road/chapters/01-the-letter.md']!)
+    expect(ch1).toMatch(/^---\ntitle: "The Letter"\nstatus: done\n---\n\nShe \*never\*/)
+  })
+})
+
+describe('EPUB', () => {
+  it('stores mimetype first and uncompressed, with one file per chapter', () => {
+    const bytes = projectToEpub(project)
+    // Local file header: name at offset 30, compression method at offset 8 (0 = stored).
+    expect(strFromU8(bytes.slice(30, 38))).toBe('mimetype')
+    expect(bytes[8]).toBe(0)
+    const files = unzipSync(bytes)
+    expect(strFromU8(files.mimetype!)).toBe('application/epub+zip')
+    expect(files['OEBPS/chapter-1.xhtml']).toBeDefined()
+    expect(files['OEBPS/chapter-2.xhtml']).toBeDefined()
+    expect(strFromU8(files['OEBPS/content.opf']!)).toContain(
+      '<dc:title>The Lantern Road</dc:title>',
+    )
+    expect(strFromU8(files['OEBPS/chapter-1.xhtml']!)).toContain('<em>never</em>')
+  })
+})
+
+describe('Word', () => {
+  it('builds a .docx (a zip with word/document.xml)', async () => {
+    const blob = await projectToDocx(project)
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()))
+    const xml = strFromU8(files['word/document.xml']!)
+    expect(xml).toContain('The Letter')
+    expect(xml).toContain('never')
+    expect(xml).toContain('<w:i/>')
+  })
+})
+
+describe('slug', () => {
+  it('makes safe file names', () => {
+    expect(slug('Crossing the Wéir!')).toBe('crossing-the-weir')
+    expect(slug('???')).toBe('untitled')
+  })
+})

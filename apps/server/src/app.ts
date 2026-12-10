@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
 import { allowedOrigins, createAuth, type Auth } from './auth'
+import { libraryRoom, projectRoom, ROOM_HEADER, snapshotPrefix } from './rooms'
 import { signTicket, verifyTicket } from './tickets'
 
 // `Env` is generated from wrangler.jsonc by `npm run types`.
@@ -78,6 +79,53 @@ app.post('/api/projects/:id/claim', requireUser, async (c) => {
   return c.json({ ok: true })
 })
 
+async function ownsProject(env: Env, projectId: string, userId: string): Promise<boolean> {
+  if (!PROJECT_ID.test(projectId)) return false
+  const row = await env.DB.prepare('select "ownerId" from "project" where "id" = ?')
+    .bind(projectId)
+    .first<{ ownerId: string }>()
+  return row?.ownerId === userId
+}
+
+const DOC_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/
+
+/** Lists server-side history snapshots of one chapter/note, newest first. */
+app.get('/api/projects/:id/history/:docId', requireUser, async (c) => {
+  const id = c.req.param('id') ?? ''
+  const docId = c.req.param('docId') ?? ''
+  if (!DOC_ID.test(docId) || !(await ownsProject(c.env, id, c.get('userId')))) {
+    return c.json({ error: 'forbidden' }, 403)
+  }
+  const prefix = snapshotPrefix(projectRoom(id), docId)
+  const snapshots: { at: number; size: number }[] = []
+  let cursor: string | undefined
+  do {
+    const page = await c.env.SNAPSHOTS.list({ prefix, cursor })
+    for (const o of page.objects)
+      snapshots.push({ at: Number(o.key.slice(prefix.length)), size: o.size })
+    cursor = page.truncated ? page.cursor : undefined
+  } while (cursor)
+  snapshots.sort((a, b) => b.at - a.at)
+  return c.json({ snapshots })
+})
+
+/** One snapshot: the doc's full Yjs state at that time, as raw bytes. */
+app.get('/api/projects/:id/history/:docId/:at', requireUser, async (c) => {
+  const id = c.req.param('id') ?? ''
+  const docId = c.req.param('docId') ?? ''
+  const at = c.req.param('at') ?? ''
+  if (
+    !DOC_ID.test(docId) ||
+    !/^\d{1,16}$/.test(at) ||
+    !(await ownsProject(c.env, id, c.get('userId')))
+  ) {
+    return c.json({ error: 'forbidden' }, 403)
+  }
+  const obj = await c.env.SNAPSHOTS.get(`${snapshotPrefix(projectRoom(id), docId)}${at}`)
+  if (!obj) return c.json({ error: 'not_found' }, 404)
+  return new Response(obj.body, { headers: { 'Content-Type': 'application/octet-stream' } })
+})
+
 /** Opens the WebSocket for a sync room, after checking the ticket. */
 async function openRoom(c: Context<AppEnv>, roomName: (userId: string) => Promise<string | null>) {
   if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket') {
@@ -89,19 +137,17 @@ async function openRoom(c: Context<AppEnv>, roomName: (userId: string) => Promis
   const name = await roomName(userId)
   if (!name) return c.json({ error: 'forbidden' }, 403)
   const stub = c.env.SYNC_ROOM.get(c.env.SYNC_ROOM.idFromName(name))
-  return stub.fetch(c.req.raw)
+  const req = new Request(c.req.raw)
+  req.headers.set(ROOM_HEADER, name)
+  return stub.fetch(req)
 }
 
-app.get('/sync/library', (c) => openRoom(c, async (userId) => `library:${userId}`))
+app.get('/sync/library', (c) => openRoom(c, async (userId) => libraryRoom(userId)))
 
 app.get('/sync/project/:id', (c) =>
   openRoom(c, async (userId) => {
     const id = c.req.param('id') ?? ''
-    if (!PROJECT_ID.test(id)) return null
-    const row = await c.env.DB.prepare('select "ownerId" from "project" where "id" = ?')
-      .bind(id)
-      .first<{ ownerId: string }>()
-    return row?.ownerId === userId ? `project:${id}` : null
+    return (await ownsProject(c.env, id, userId)) ? projectRoom(id) : null
   }),
 )
 

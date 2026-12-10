@@ -32,6 +32,7 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncRoom"] }],
 
-  // Phase 4 (version history) adds an R2 bucket for snapshots:
-  // "r2_buckets": [{ "binding": "SNAPSHOTS", "bucket_name": "spanreed-snapshots" }]
+  // Version history: hourly snapshots of each chapter/note, written by the sync rooms.
+  // Create with `wrangler r2 bucket create spanreed-snapshots` before deploying.
+  "r2_buckets": [{ "binding": "SNAPSHOTS", "bucket_name": "spanreed-snapshots" }],
 }

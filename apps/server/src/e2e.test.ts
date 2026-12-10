@@ -83,6 +83,16 @@ describe.skipIf(!BASE)('end to end against a running server', () => {
     phone.doc.getText('body').insert(0, 'Phone: ')
     await waitFor(() => pc.doc.getText('body').toString() === 'Phone: Written on the PC.')
 
+    // The first stored edit also wrote an hourly history snapshot to R2.
+    const list = await api(`/api/projects/${projectId}/history/c1`, { token })
+    expect(list.status).toBe(200)
+    const { snapshots } = (await list.json()) as { snapshots: { at: number }[] }
+    expect(snapshots.length).toBeGreaterThanOrEqual(1)
+    const snap = await api(`/api/projects/${projectId}/history/c1/${snapshots[0]!.at}`, { token })
+    const restored = new Y.Doc()
+    Y.applyUpdate(restored, new Uint8Array(await snap.arrayBuffer()))
+    expect(restored.getText('body').toString()).toContain('Written on the PC.')
+
     pc.close()
     phone.close()
   })
@@ -97,6 +107,10 @@ describe.skipIf(!BASE)('end to end against a running server', () => {
     expect(
       (await api(`/api/projects/${projectId}/claim`, { method: 'POST', token: intruder })).status,
     ).toBe(403)
+
+    expect((await api(`/api/projects/${projectId}/history/c1`, { token: intruder })).status).toBe(
+      403,
+    )
 
     const wsBase = BASE!.replace(/^http/, 'ws')
     await expect(

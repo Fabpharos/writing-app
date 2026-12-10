@@ -5,11 +5,17 @@ import {
   type ProjectEntry,
   type ProjectSnapshot,
 } from '@spanreed/model'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type * as Y from 'yjs'
 import { docName } from '../data/docStore'
 import { useDocValue, useYDoc } from '../data/hooks'
-import { createProject, markOpened } from './actions'
+import { copyForAo3 } from '../export/ao3'
+import { Ao3Dialog } from '../export/Ao3Dialog'
+import { ExportDialog } from '../export/ExportDialog'
+import { HistoryDialog } from '../history/HistoryDialog'
+import { ToastHost } from '../ui/ToastHost'
+import { createProject, deleteForever, markOpened, purgeExpiredTrash } from './actions'
+import { DocActionsContext, type DocActions } from './docActions'
 import styles from './App.module.css'
 import { CommandPalette, type Command } from './CommandPalette'
 import { KeyboardBar } from '../editor/KeyboardBar'
@@ -51,6 +57,34 @@ export function ProjectView({ library, projects, projectId }: Props) {
   useEffect(() => {
     markOpened(library, projectId)
   }, [library, projectId])
+
+  // Trash older than 30 days is deleted for good when the project opens.
+  useEffect(() => {
+    if (doc) void purgeExpiredTrash(doc)
+  }, [doc])
+
+  const [dialog, setDialog] = useState<
+    { type: 'export' } | { type: 'history'; id: string } | { type: 'ao3'; html: string } | null
+  >(null)
+  const actions = useMemo<DocActions>(
+    () => ({
+      showHistory: (id) => setDialog({ type: 'history', id }),
+      copyForAo3: (id) => void copyForAo3(id, (html) => setDialog({ type: 'ao3', html })),
+      openExport: () => setDialog({ type: 'export' }),
+      deleteForever: (id) => {
+        if (doc) void deleteForever(doc, id)
+      },
+      emptyTrash: () => {
+        if (!doc) return
+        for (const d of readProject(doc).trash) void deleteForever(doc, d.id)
+      },
+    }),
+    [doc],
+  )
+  const historyEntry =
+    dialog?.type === 'history'
+      ? [...project.chapters, ...project.notes, ...project.trash].find((d) => d.id === dialog.id)
+      : undefined
 
   // On phones the sidebar is an overlay: close it when the window narrows.
   useEffect(() => {
@@ -123,6 +157,26 @@ export function ProjectView({ library, projects, projectId }: Props) {
     },
     { id: 'sidebar', label: 'Toggle sidebar', hint: 'Ctrl+\\', run: ui.toggleSidebar },
     { id: 'theme', label: 'Change theme', run: theme.cycle },
+    { id: 'export', label: 'Export…', run: actions.openExport },
+    ...(activeEntry
+      ? [
+          {
+            id: 'history',
+            label: 'Version history',
+            group: activeEntry.title || undefined,
+            run: () => actions.showHistory(activeEntry.id),
+          },
+        ]
+      : []),
+    ...(activeEntry?.kind === 'chapter'
+      ? [
+          {
+            id: 'ao3',
+            label: 'Copy chapter for AO3',
+            run: () => actions.copyForAo3(activeEntry.id),
+          },
+        ]
+      : []),
     { id: 'new-project', label: 'New project', run: () => void newProject() },
     ...(canInstall
       ? [{ id: 'install', label: 'Install Spanreed as an app', run: () => void promptInstall() }]
@@ -152,65 +206,83 @@ export function ProjectView({ library, projects, projectId }: Props) {
   const sidebarOpen = ui.sidebarOpen && !ui.focusMode
 
   return (
-    <div
-      className={styles.shell}
-      data-layout={isNarrow ? 'narrow' : 'wide'}
-      data-focus={ui.focusMode}
-      data-writing={writing}
-    >
-      <Sidebar
-        library={library}
-        projects={projects}
-        projectId={projectId}
-        projectDoc={doc}
-        project={project}
-        activeId={activeEntry?.id ?? null}
-        open={sidebarOpen}
-        onSelect={select}
-        onAdd={addDoc}
-        onNewProject={() => void newProject()}
-        onOpenProject={ui.openProject}
-      />
-      {isNarrow && sidebarOpen && (
-        <div className={styles.scrim} onClick={() => ui.setSidebarOpen(false)} aria-hidden="true" />
-      )}
-      <main className={styles.main}>
-        <TopBar
-          title={
-            activeEntry?.title ||
-            (activeEntry?.kind === 'note' ? 'Untitled note' : 'Untitled chapter')
-          }
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={ui.toggleSidebar}
-          themeChoice={theme.choice}
-          onCycleTheme={theme.cycle}
-          onOpenPalette={() => ui.setPaletteOpen(true)}
+    <DocActionsContext.Provider value={actions}>
+      <div
+        className={styles.shell}
+        data-layout={isNarrow ? 'narrow' : 'wide'}
+        data-focus={ui.focusMode}
+        data-writing={writing}
+      >
+        <Sidebar
+          library={library}
+          projects={projects}
+          projectId={projectId}
+          projectDoc={doc}
+          project={project}
+          activeId={activeEntry?.id ?? null}
+          open={sidebarOpen}
+          onSelect={select}
+          onAdd={addDoc}
+          onNewProject={() => void newProject()}
+          onOpenProject={ui.openProject}
         />
-        {doc && activeEntry ? (
-          <WritingSurface
-            key={activeEntry.id}
-            projectDoc={doc}
-            entry={activeEntry}
-            chapterNumber={project.chapters.findIndex((c) => c.id === activeEntry.id) + 1}
-            projectWords={project.totalWords}
-            focusTitle={titleFocusKey}
+        {isNarrow && sidebarOpen && (
+          <div
+            className={styles.scrim}
+            onClick={() => ui.setSidebarOpen(false)}
+            aria-hidden="true"
           />
-        ) : (
-          doc && (
-            <div className={styles.empty}>
-              <p>This project is empty.</p>
-              <button className={styles.emptyButton} onClick={() => addDoc('chapter')}>
-                Start a chapter
-              </button>
-            </div>
-          )
         )}
-      </main>
-      <UpdateToast />
-      {isNarrow && <KeyboardBar />}
-      {ui.paletteOpen && (
-        <CommandPalette commands={commands} onClose={() => ui.setPaletteOpen(false)} />
-      )}
-    </div>
+        <main className={styles.main}>
+          <TopBar
+            title={
+              activeEntry?.title ||
+              (activeEntry?.kind === 'note' ? 'Untitled note' : 'Untitled chapter')
+            }
+            sidebarOpen={sidebarOpen}
+            onToggleSidebar={ui.toggleSidebar}
+            themeChoice={theme.choice}
+            onCycleTheme={theme.cycle}
+            onOpenPalette={() => ui.setPaletteOpen(true)}
+          />
+          {doc && activeEntry ? (
+            <WritingSurface
+              key={activeEntry.id}
+              projectDoc={doc}
+              entry={activeEntry}
+              chapterNumber={project.chapters.findIndex((c) => c.id === activeEntry.id) + 1}
+              projectWords={project.totalWords}
+              focusTitle={titleFocusKey}
+            />
+          ) : (
+            doc && (
+              <div className={styles.empty}>
+                <p>This project is empty.</p>
+                <button className={styles.emptyButton} onClick={() => addDoc('chapter')}>
+                  Start a chapter
+                </button>
+              </div>
+            )
+          )}
+        </main>
+        <UpdateToast />
+        {isNarrow && <KeyboardBar />}
+        {ui.paletteOpen && (
+          <CommandPalette commands={commands} onClose={() => ui.setPaletteOpen(false)} />
+        )}
+        {dialog?.type === 'export' && (
+          <ExportDialog library={library} projectId={projectId} onClose={() => setDialog(null)} />
+        )}
+        {historyEntry && (
+          <HistoryDialog
+            projectId={projectId}
+            entry={historyEntry}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog?.type === 'ao3' && <Ao3Dialog html={dialog.html} onClose={() => setDialog(null)} />}
+        <ToastHost />
+      </div>
+    </DocActionsContext.Provider>
   )
 }

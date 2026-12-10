@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react'
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import * as Y from 'yjs'
 import { useActiveEditor } from './activeEditor'
+import { watchForSnapshots } from './autoSnapshot'
 import { insertSceneBreak, toggleWrap } from './commands'
 import { livePreview } from './livePreview'
 import { editorHighlighting, editorTheme } from './theme'
@@ -14,6 +15,8 @@ import { editorHighlighting, editorTheme } from './theme'
 interface Props {
   /** The chapter/note Y.Doc. Its text lives in the "body" Y.Text. */
   doc: Y.Doc
+  /** Used to file version-history snapshots. */
+  docId: string
   placeholderText?: string
   autoFocus?: boolean
   /** `fromElsewhere` is true when the change since the last count came from sync, not typing. */
@@ -22,7 +25,13 @@ interface Props {
 
 const WORD_COUNT_DELAY_MS = 400
 
-export function Editor({ doc, placeholderText = 'Start writing…', autoFocus, onWordCount }: Props) {
+export function Editor({
+  doc,
+  docId,
+  placeholderText = 'Start writing…',
+  autoFocus,
+  onWordCount,
+}: Props) {
   const host = useRef<HTMLDivElement>(null)
   const onWordCountRef = useRef(onWordCount)
   useEffect(() => {
@@ -89,6 +98,7 @@ export function Editor({ doc, placeholderText = 'Start writing…', autoFocus, o
       timer = setTimeout(report, WORD_COUNT_DELAY_MS)
     }
     ytext.observe(scheduleCount)
+    const stopSnapshots = watchForSnapshots(docId, ytext)
     report()
 
     useActiveEditor.setState({ view, focused: view.hasFocus })
@@ -97,6 +107,7 @@ export function Editor({ doc, placeholderText = 'Start writing…', autoFocus, o
     return () => {
       if (timer) clearTimeout(timer)
       ytext.unobserve(scheduleCount)
+      stopSnapshots()
       report()
       if (useActiveEditor.getState().view === view) {
         useActiveEditor.setState({ view: null, focused: false })

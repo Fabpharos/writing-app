@@ -60,6 +60,14 @@ class ProjectSync {
     if (!this.projectDoc) return
     const p = readProject(this.projectDoc)
     const ids = [...p.chapters, ...p.notes, ...p.trash].map((d) => d.id)
+    // Let go of docs deleted for good (so their local data can be removed).
+    for (const [docId, name] of this.held) {
+      if (docId !== 'project' && !ids.includes(docId)) {
+        this.room?.detach(docId)
+        releaseDoc(name)
+        this.held.delete(docId)
+      }
+    }
     await Promise.all(ids.map((id) => this.attachDoc(id, docName.content(id))))
   }
 

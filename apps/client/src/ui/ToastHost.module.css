@@ -1,0 +1,21 @@
+.toast {
+  position: fixed;
+  left: 50%;
+  top: max(var(--space-5), env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 95;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+  animation: drop var(--slow) var(--ease);
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}

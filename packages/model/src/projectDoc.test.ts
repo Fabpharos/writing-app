@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import {
   createDoc,
+  expiredTrash,
   initProject,
+  purgeDoc,
   moveDoc,
   readProject,
   resolvedOrder,
@@ -96,6 +98,28 @@ describe('project doc', () => {
     order.delete(0, order.length)
     order.push([b, 'ghost-id', b])
     expect(resolvedOrder(doc, 'chapter')).toEqual([b, a])
+  })
+})
+
+describe('trash', () => {
+  it('purges a doc completely', () => {
+    const doc = new Y.Doc()
+    const a = createDoc(doc, { kind: 'chapter', title: 'A', now: t(1) })
+    trashDoc(doc, a, t(2))
+    purgeDoc(doc, a)
+    const p = readProject(doc)
+    expect(p.chapters).toEqual([])
+    expect(p.trash).toEqual([])
+  })
+
+  it('finds trash older than 30 days', () => {
+    const doc = new Y.Doc()
+    const old = createDoc(doc, { kind: 'chapter', now: t(1) })
+    const recent = createDoc(doc, { kind: 'chapter', now: t(1) })
+    const now = new Date(Date.UTC(2026, 11, 10))
+    trashDoc(doc, old, new Date(Date.UTC(2026, 10, 1)))
+    trashDoc(doc, recent, new Date(Date.UTC(2026, 11, 1)))
+    expect(expiredTrash(doc, now)).toEqual([old])
   })
 })
 

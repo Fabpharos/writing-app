@@ -217,3 +217,26 @@ export function initProject(doc: Y.Doc, title: string, now = new Date()): { firs
 function arraysEqual(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i])
 }
+
+/** How long trashed chapters and notes are kept before they're deleted for good. */
+export const TRASH_DAYS = 30
+
+/** Removes a doc from the project entirely (after "Delete forever" or the 30-day purge). */
+export function purgeDoc(doc: Y.Doc, id: string): void {
+  const m = docsMap(doc).get(id)
+  if (!m) return
+  const kind = m.get('kind') as DocKind
+  doc.transact(() => {
+    const arr = orderArray(doc, kind)
+    for (let i = arr.length - 1; i >= 0; i--) if (arr.get(i) === id) arr.delete(i, 1)
+    docsMap(doc).delete(id)
+  })
+}
+
+/** Trashed docs older than TRASH_DAYS. */
+export function expiredTrash(doc: Y.Doc, now = new Date()): string[] {
+  const cutoff = now.getTime() - TRASH_DAYS * 24 * 60 * 60 * 1000
+  return readProject(doc)
+    .trash.filter((d) => d.trashedAt && Date.parse(d.trashedAt) < cutoff)
+    .map((d) => d.id)
+}
