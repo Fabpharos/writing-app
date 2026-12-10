@@ -1,6 +1,6 @@
 import { defaultKeymap, indentLess, insertNewlineAndIndent } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
 import { countWords } from '@spanreed/model'
 import { useEffect, useRef } from 'react'
@@ -8,9 +8,10 @@ import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import * as Y from 'yjs'
 import { useActiveEditor } from './activeEditor'
 import { watchForSnapshots } from './autoSnapshot'
-import { insertSceneBreak, toggleWrap } from './commands'
+import { insertNote, insertSceneBreak, toggleWrap } from './commands'
 import { livePreview } from './livePreview'
 import { editorHighlighting, editorTheme } from './theme'
+import { useWritingModes, writingModeExtensions } from './writingModes'
 
 interface Props {
   /** The chapter/note Y.Doc. Its text lives in the "body" Y.Text. */
@@ -25,6 +26,9 @@ interface Props {
 
 const WORD_COUNT_DELAY_MS = 400
 
+/** Typewriter scrolling and paragraph dimming, swappable without rebuilding the editor. */
+const modes = new Compartment()
+
 export function Editor({
   doc,
   docId,
@@ -33,6 +37,9 @@ export function Editor({
   onWordCount,
 }: Props) {
   const host = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<EditorView | null>(null)
+  const typewriter = useWritingModes((s) => s.typewriter)
+  const dimOthers = useWritingModes((s) => s.dimOthers)
   const onWordCountRef = useRef(onWordCount)
   useEffect(() => {
     onWordCountRef.current = onWordCount
@@ -59,6 +66,7 @@ export function Editor({
             { key: 'Mod-i', run: toggleWrap('*') },
             { key: 'Mod-Shift-x', run: toggleWrap('~~') },
             { key: 'Mod-Enter', run: insertSceneBreak },
+            { key: 'Mod-Alt-m', run: insertNote },
             { key: 'Enter', run: insertNewlineAndIndent },
             { key: 'Shift-Tab', run: indentLess },
             ...yUndoManagerKeymap,
@@ -79,6 +87,7 @@ export function Editor({
           }),
           placeholder(placeholderText),
           livePreview,
+          modes.of(writingModeExtensions(useWritingModes.getState())),
           editorTheme,
           editorHighlighting,
         ],
@@ -101,6 +110,7 @@ export function Editor({
     const stopSnapshots = watchForSnapshots(docId, ytext)
     report()
 
+    viewRef.current = view
     useActiveEditor.setState({ view, focused: view.hasFocus })
     if (autoFocus) view.focus()
 
@@ -118,6 +128,12 @@ export function Editor({
     // Recreate the editor only when switching to a different document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc])
+
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: modes.reconfigure(writingModeExtensions({ typewriter, dimOthers })),
+    })
+  }, [typewriter, dimOthers])
 
   return <div ref={host} className="editor-host" />
 }

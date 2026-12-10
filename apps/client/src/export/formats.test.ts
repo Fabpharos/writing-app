@@ -24,6 +24,12 @@ const project: ExportProject = {
     { id: 'b', title: '', markdown: 'Wren & Aster <3' },
   ],
   notes: [{ id: 'n', title: 'Characters', markdown: '**Wren**: eleven years late.' }],
+  details: {
+    author: 'R. Quill',
+    summary: 'A ferry, a letter.',
+    fandoms: ['Original Work'],
+    tags: ['Slow Burn'],
+  },
 }
 
 describe('AO3 HTML', () => {
@@ -81,6 +87,10 @@ describe('EPUB', () => {
       '<dc:title>The Lantern Road</dc:title>',
     )
     expect(strFromU8(files['OEBPS/chapter-1.xhtml']!)).toContain('<em>never</em>')
+    const opf = strFromU8(files['OEBPS/content.opf']!)
+    expect(opf).toContain('<dc:creator>R. Quill</dc:creator>')
+    expect(opf).toContain('<dc:description>A ferry, a letter.</dc:description>')
+    expect(opf).toContain('<dc:subject>Slow Burn</dc:subject>')
   })
 })
 

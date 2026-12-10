@@ -18,6 +18,7 @@ import { ChevronIcon, MoreIcon, NoteIcon, PlusIcon } from '../ui/icons'
 import { AccountButton } from '../sync/AccountButton'
 import { useDocActions } from './docActions'
 import { IosInstallHint } from './PwaPrompts'
+import { isTauri } from './pwa'
 import { Menu, type MenuItem } from '../ui/Menu'
 import styles from './Sidebar.module.css'
 
@@ -197,7 +198,9 @@ function ProjectSwitcher({
     { label: 'Rename project', onSelect: () => setRenaming(true) },
     { label: 'New project', onSelect: onNewProject },
     { separator: true },
+    { label: 'Story details…', onSelect: actions.openDetails },
     { label: 'Export…', onSelect: actions.openExport },
+    ...(isTauri ? [{ label: 'Mirror to folder…', onSelect: actions.openMirror }] : []),
   ]
 
   if (renaming) {

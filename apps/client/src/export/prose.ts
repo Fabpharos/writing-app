@@ -72,6 +72,7 @@ function inline(
       case 'HardBreak':
         out.push(BREAK)
         break
+      case 'Comment': // writer's notes stay out of exports
       case 'EmphasisMark':
       case 'StrikethroughMark':
       case 'LinkMark':
@@ -107,7 +108,11 @@ function splitLines(spans: Span[]): Span[][] {
         const last = line.length - 1
         line[last] = { ...line[last]!, text: line[last]!.text.replace(/\s+$/, '') }
       }
-      return mergeSpans(line.filter((s) => s.text))
+      // Removing a note can leave two spaces where it was.
+      return mergeSpans(line.filter((s) => s.text)).map((s) => ({
+        ...s,
+        text: s.text.replace(/ {2,}/g, ' '),
+      }))
     })
     .filter((line) => line.length > 0)
 }
@@ -144,6 +149,8 @@ export function parseProse(markdown: string): Block[] {
     switch (node.name) {
       case 'HorizontalRule':
         blocks.push({ type: 'sceneBreak' })
+        return
+      case 'CommentBlock':
         return
       case 'Paragraph': {
         const spans: Span[] = []

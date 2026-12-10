@@ -1,6 +1,6 @@
 import { EditorSelection, EditorState, type StateCommand } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { insertSceneBreak, toggleWrap } from './commands'
+import { insertNote, insertSceneBreak, toggleWrap } from './commands'
 
 function run(cmd: StateCommand, doc: string, from: number, to = from) {
   let state = EditorState.create({ doc, selection: EditorSelection.range(from, to) })
@@ -48,5 +48,15 @@ describe('insertSceneBreak', () => {
 
   it('does not add extra blank lines on an empty line', () => {
     expect(run(insertSceneBreak, 'The end.\n\n', 10).text).toBe('The end.\n\n***\n\n')
+  })
+})
+
+describe('insertNote', () => {
+  it('adds a note after the selection with the cursor inside', () => {
+    expect(run(insertNote, 'She ran.', 0, 8)).toEqual({ text: 'She ran. <!--  -->', selected: '' })
+  })
+
+  it('does not double the space', () => {
+    expect(run(insertNote, 'She ran. ', 9).text).toBe('She ran. <!--  -->')
   })
 })

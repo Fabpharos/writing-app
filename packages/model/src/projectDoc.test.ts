@@ -5,6 +5,8 @@ import {
   expiredTrash,
   initProject,
   purgeDoc,
+  readDetails,
+  updateDetails,
   moveDoc,
   readProject,
   resolvedOrder,
@@ -98,6 +100,35 @@ describe('project doc', () => {
     order.delete(0, order.length)
     order.push([b, 'ghost-id', b])
     expect(resolvedOrder(doc, 'chapter')).toEqual([b, a])
+  })
+})
+
+describe('story details', () => {
+  it('starts empty and saves each field', () => {
+    const doc = new Y.Doc()
+    expect(readDetails(doc).rating).toBe('not-rated')
+    updateDetails(doc, { fandoms: ['Original Work'], rating: 'teen', summary: 'A ferry.' })
+    expect(readDetails(doc)).toMatchObject({
+      fandoms: ['Original Work'],
+      rating: 'teen',
+      summary: 'A ferry.',
+    })
+  })
+
+  it('keeps edits to different fields from two devices', () => {
+    const pc = new Y.Doc()
+    const phone = cloneDoc(pc)
+    updateDetails(pc, { summary: 'From the PC' })
+    updateDetails(phone, { tags: ['Slow Burn'] })
+    sync(pc, phone)
+    expect(readDetails(pc)).toMatchObject({ summary: 'From the PC', tags: ['Slow Burn'] })
+  })
+
+  it('ignores malformed stored values', () => {
+    const doc = new Y.Doc()
+    doc.getMap('details').set('rating', 'R18')
+    doc.getMap('details').set('tags', ['ok', 3])
+    expect(readDetails(doc)).toMatchObject({ rating: 'not-rated', tags: ['ok'] })
   })
 })
 

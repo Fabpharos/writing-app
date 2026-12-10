@@ -68,3 +68,17 @@ export const insertSceneBreak: StateCommand = ({ state, dispatch }) => {
   dispatch(state.update(tr, { scrollIntoView: true, userEvent: 'input' }))
   return true
 }
+
+/** Inserts a writer's note after the selection (or at the cursor) and puts the cursor inside it. */
+export const insertNote: StateCommand = ({ state, dispatch }) => {
+  const tr = state.changeByRange((range) => {
+    const before = state.sliceDoc(range.to - 1, range.to)
+    const open = (before && !/\s/.test(before) ? ' ' : '') + '<!-- '
+    return {
+      changes: { from: range.to, insert: open + ' -->' },
+      range: EditorSelection.cursor(range.to + open.length),
+    }
+  })
+  dispatch(state.update(tr, { scrollIntoView: true, userEvent: 'input' }))
+  return true
+}

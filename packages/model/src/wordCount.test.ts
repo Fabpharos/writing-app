@@ -34,6 +34,12 @@ describe('countWords', () => {
     expect(countWords('Привет мир')).toBe(2)
   })
 
+  it('ignores writer notes in comments', () => {
+    expect(countWords('She ran. <!-- check the pacing here --> Then stopped.')).toBe(4)
+    expect(countWords('<!-- a whole\nnote -->\nOne.')).toBe(1)
+    expect(countWords('Two words <!-- unfinished note')).toBe(2)
+  })
+
   it('returns 0 for empty text', () => {
     expect(countWords('')).toBe(0)
     expect(countWords('   \n ')).toBe(0)

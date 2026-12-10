@@ -1,4 +1,4 @@
-import { listProjects, readProject } from '@spanreed/model'
+import { listProjects, readDetails, readProject } from '@spanreed/model'
 import type * as Y from 'yjs'
 import { acquireDoc, docName, releaseDoc } from '../data/docStore'
 import type { ExportProject } from './formats'
@@ -31,6 +31,7 @@ export async function loadProjectForExport(projectId: string): Promise<ExportPro
     })
     return {
       title: p.title || 'Untitled story',
+      details: readDetails(open.doc),
       chapters: await Promise.all(p.chapters.map(load)),
       notes: await Promise.all(p.notes.map(load)),
     }

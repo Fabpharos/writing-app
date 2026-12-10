@@ -118,3 +118,11 @@ Unsigned Windows installers show a SmartScreen warning, and macOS builds need an
 - **Copy for AO3** (chapter menu or `Ctrl+K`): copies the chapter as HTML for the HTML tab of AO3's chapter editor. In exports, every line is its own paragraph, matching how the editor shows it.
 
 Deploying the server now also needs the history bucket: `npx wrangler r2 bucket create spanreed-snapshots`.
+
+## Writing tools
+
+- **Story details** (project menu or `Ctrl+K`): pen name, summary, fandoms, rating, AO3 archive warnings, relationships, characters and tags. Used on export title pages (EPUB metadata included) and copyable as text for posting.
+- **Daily goal and streak** (`Ctrl+K` → Writing goal and streak): words typed per day across all your devices, a goal, a streak, and the last 30 days. The status pill shows today's count.
+- **Notes** (`Ctrl+Alt+M`, or the Note key on phones): writer's notes stored as Markdown comments (`<!-- like this -->`). They show as a small "note" marker, aren't counted, and never appear in exports.
+- **Typewriter scrolling** and **Dim other paragraphs** (`Ctrl+K`): keep the current line centred; fade everything but the paragraph you're on.
+- **Mirror to folder** (desktop app; project menu or `Ctrl+K`): keeps a live Markdown copy of the story in a folder you choose. One-way: edits made in the folder aren't read back.

@@ -64,6 +64,12 @@ describe('parseProse', () => {
     ])
   })
 
+  it('leaves writer notes out', () => {
+    expect(parseProse('She ran. <!-- pacing? --> Then stopped.\n\n<!-- a block note -->')).toEqual([
+      { type: 'paragraph', spans: [{ text: 'She ran. Then stopped.' }] },
+    ])
+  })
+
   it('returns nothing for an empty chapter', () => {
     expect(parseProse('')).toEqual([])
     expect(parseProse('\n\n  \n')).toEqual([])

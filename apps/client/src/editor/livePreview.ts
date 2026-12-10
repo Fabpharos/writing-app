@@ -28,6 +28,29 @@ class SceneBreakWidget extends WidgetType {
   }
 }
 
+/** A writer's note (<!-- ... -->), shown as a small marker until the cursor is on its line. */
+class NoteWidget extends WidgetType {
+  constructor(readonly text: string) {
+    super()
+  }
+  eq(other: NoteWidget) {
+    return other.text === this.text
+  }
+  toDOM() {
+    const el = document.createElement('span')
+    el.className = 'cm-note'
+    el.textContent = 'note'
+    el.title = this.text
+    el.setAttribute('aria-label', `Note: ${this.text}`)
+    return el
+  }
+  ignoreEvent() {
+    return false // a click puts the cursor here, which reveals the note
+  }
+}
+
+const noteText = (raw: string) => raw.replace(/^<!--\s*/, '').replace(/\s*-->$/, '')
+
 const hide = Decoration.replace({})
 // Inline markers are collapsed with CSS instead of replaced: replacing inserts widget
 // buffers, which give the browser a place to wrap ("*turn*," could leave the comma alone).
@@ -70,6 +93,19 @@ function build(view: EditorView): DecorationSet {
         if (name === 'HorizontalRule') {
           decos.push(sceneBreakLine.range(line.from))
           if (!onActiveLine) decos.push(sceneBreak.range(node.from, node.to))
+          return false
+        }
+
+        if (name === 'Comment' || name === 'CommentBlock') {
+          const endLine = state.doc.lineAt(node.to).number
+          let touched = false
+          for (let n = line.number; n <= endLine; n++) if (active.has(n)) touched = true
+          if (!touched) {
+            const widget = Decoration.replace({
+              widget: new NoteWidget(noteText(state.sliceDoc(node.from, node.to))),
+            })
+            decos.push(widget.range(node.from, node.to))
+          }
           return false
         }
 

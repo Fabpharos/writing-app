@@ -1,5 +1,11 @@
 import * as Y from 'yjs'
-import type { ChapterStatus, DocKind } from './project'
+import {
+  RATINGS,
+  type ChapterStatus,
+  type DocKind,
+  type Rating,
+  type StoryDetails,
+} from './project'
 
 /*
  * Yjs schema for a project's structure. One Y.Doc per project holds:
@@ -239,4 +245,43 @@ export function expiredTrash(doc: Y.Doc, now = new Date()): string[] {
   return readProject(doc)
     .trash.filter((d) => d.trashedAt && Date.parse(d.trashedAt) < cutoff)
     .map((d) => d.id)
+}
+
+// ---------------------------------------------------------------- Story details
+
+const detailsMap = (doc: Y.Doc) => doc.getMap<unknown>('details')
+
+/** Each field is stored separately, so two devices editing different fields both win. */
+export function readDetails(doc: Y.Doc): StoryDetails {
+  const m = detailsMap(doc)
+  const list = (k: keyof StoryDetails) => {
+    const v = m.get(k)
+    return Array.isArray(v) ? (v.filter((x) => typeof x === 'string') as string[]) : []
+  }
+  const str = (k: keyof StoryDetails) => {
+    const v = m.get(k)
+    return typeof v === 'string' ? v : ''
+  }
+  const rating = m.get('rating')
+  return {
+    author: str('author'),
+    summary: str('summary'),
+    fandoms: list('fandoms'),
+    relationships: list('relationships'),
+    characters: list('characters'),
+    rating: RATINGS.includes(rating as Rating) ? (rating as Rating) : 'not-rated',
+    warnings: list('warnings'),
+    tags: list('tags'),
+  }
+}
+
+export function updateDetails(doc: Y.Doc, patch: Partial<StoryDetails>): void {
+  const m = detailsMap(doc)
+  doc.transact(() => {
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) continue
+      const current = m.get(key)
+      if (JSON.stringify(current) !== JSON.stringify(value)) m.set(key, value)
+    }
+  })
 }

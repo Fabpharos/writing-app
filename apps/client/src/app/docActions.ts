@@ -5,6 +5,9 @@ export interface DocActions {
   showHistory: (docId: string) => void
   copyForAo3: (docId: string) => void
   openExport: () => void
+  openDetails: () => void
+  openGoals: () => void
+  openMirror: () => void
   deleteForever: (docId: string) => void
   emptyTrash: () => void
 }
@@ -14,6 +17,9 @@ export const DocActionsContext = createContext<DocActions>({
   showHistory: noop,
   copyForAo3: noop,
   openExport: noop,
+  openDetails: noop,
+  openGoals: noop,
+  openMirror: noop,
   deleteForever: noop,
   emptyTrash: noop,
 })

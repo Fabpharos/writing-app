@@ -6,7 +6,9 @@ import { useYDoc } from '../data/hooks'
 import { Editor } from '../editor/Editor'
 import { SYNC_LABEL } from '../sync/AccountButton'
 import { useSyncState } from '../sync/syncManager'
-import { sessionWords, useSession } from './uiStore'
+import { recordTypedWords } from '../goals/wordLog'
+import { TodayCount } from '../goals/TodayCount'
+import { useSession } from './uiStore'
 import styles from './WritingSurface.module.css'
 
 interface Props {
@@ -44,6 +46,8 @@ export function WritingSurface({
   const onWordCount = useCallback(
     (words: number, fromElsewhere: boolean) => {
       updateDoc(projectDoc, entry.id, { words })
+      const previous = useSession.getState().current[entry.id]
+      if (!fromElsewhere && previous !== undefined) recordTypedWords(words - previous)
       session.record(entry.id, words, fromElsewhere)
     },
     [projectDoc, entry.id, session],
@@ -92,7 +96,7 @@ export function WritingSurface({
       >
         <span>{entry.words.toLocaleString()} words</span>
         <Dot />
-        <span>{sessionWords(session).toLocaleString()} this session</span>
+        <TodayCount />
         {entry.kind === 'chapter' && (
           <>
             <Dot />

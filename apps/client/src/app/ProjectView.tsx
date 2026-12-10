@@ -11,6 +11,10 @@ import { docName } from '../data/docStore'
 import { useDocValue, useYDoc } from '../data/hooks'
 import { copyForAo3 } from '../export/ao3'
 import { Ao3Dialog } from '../export/Ao3Dialog'
+import { StoryDetailsDialog } from '../details/StoryDetailsDialog'
+import { GoalsDialog } from '../goals/GoalsDialog'
+import { MirrorController } from '../mirror/MirrorController'
+import { MirrorDialog } from '../mirror/MirrorDialog'
 import { ExportDialog } from '../export/ExportDialog'
 import { HistoryDialog } from '../history/HistoryDialog'
 import { ToastHost } from '../ui/ToastHost'
@@ -20,8 +24,11 @@ import styles from './App.module.css'
 import { CommandPalette, type Command } from './CommandPalette'
 import { KeyboardBar } from '../editor/KeyboardBar'
 import { useActiveEditor } from '../editor/activeEditor'
+import { useWritingModes } from '../editor/writingModes'
+import { runOnEditor } from '../editor/activeEditor'
+import { insertNote } from '../editor/commands'
 import { UpdateToast } from './PwaPrompts'
-import { promptInstall, usePwa } from './pwa'
+import { isTauri, promptInstall, usePwa } from './pwa'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { useUi } from './uiStore'
@@ -48,6 +55,7 @@ export function ProjectView({ library, projects, projectId }: Props) {
   const [titleFocusKey, setTitleFocusKey] = useState(0)
   const canInstall = usePwa((s) => s.installEvent !== null)
   const writing = useActiveEditor((s) => s.focused)
+  const writingModes = useWritingModes()
 
   const storedActive = ui.activeDocByProject[projectId]
   const visible = [...project.chapters, ...project.notes]
@@ -64,13 +72,22 @@ export function ProjectView({ library, projects, projectId }: Props) {
   }, [doc])
 
   const [dialog, setDialog] = useState<
-    { type: 'export' } | { type: 'history'; id: string } | { type: 'ao3'; html: string } | null
+    | { type: 'export' }
+    | { type: 'details' }
+    | { type: 'goals' }
+    | { type: 'mirror' }
+    | { type: 'history'; id: string }
+    | { type: 'ao3'; html: string }
+    | null
   >(null)
   const actions = useMemo<DocActions>(
     () => ({
       showHistory: (id) => setDialog({ type: 'history', id }),
       copyForAo3: (id) => void copyForAo3(id, (html) => setDialog({ type: 'ao3', html })),
       openExport: () => setDialog({ type: 'export' }),
+      openDetails: () => setDialog({ type: 'details' }),
+      openGoals: () => setDialog({ type: 'goals' }),
+      openMirror: () => setDialog({ type: 'mirror' }),
       deleteForever: (id) => {
         if (doc) void deleteForever(doc, id)
       },
@@ -156,8 +173,33 @@ export function ProjectView({ library, projects, projectId }: Props) {
       run: () => ui.setFocusMode(!ui.focusMode),
     },
     { id: 'sidebar', label: 'Toggle sidebar', hint: 'Ctrl+\\', run: ui.toggleSidebar },
+    {
+      id: 'typewriter',
+      label: writingModes.typewriter ? 'Turn off typewriter scrolling' : 'Typewriter scrolling',
+      hint: 'Keep the current line centred',
+      run: writingModes.toggleTypewriter,
+    },
+    {
+      id: 'dim',
+      label: writingModes.dimOthers ? 'Stop dimming other paragraphs' : 'Dim other paragraphs',
+      run: writingModes.toggleDimOthers,
+    },
     { id: 'theme', label: 'Change theme', run: theme.cycle },
+    {
+      id: 'note',
+      label: 'Add a note',
+      hint: 'Ctrl+Alt+M',
+      run: () => setTimeout(() => runOnEditor(insertNote)),
+    },
     { id: 'export', label: 'Export…', run: actions.openExport },
+    { id: 'goals', label: 'Writing goal and streak', run: actions.openGoals },
+    ...(isTauri ? [{ id: 'mirror', label: 'Mirror to folder…', run: actions.openMirror }] : []),
+    {
+      id: 'details',
+      label: 'Story details',
+      hint: 'Fandom, tags, summary',
+      run: actions.openDetails,
+    },
     ...(activeEntry
       ? [
           {
@@ -280,6 +322,18 @@ export function ProjectView({ library, projects, projectId }: Props) {
             onClose={() => setDialog(null)}
           />
         )}
+        {dialog?.type === 'details' && doc && (
+          <StoryDetailsDialog projectDoc={doc} onClose={() => setDialog(null)} />
+        )}
+        {dialog?.type === 'mirror' && (
+          <MirrorDialog projectId={projectId} onClose={() => setDialog(null)} />
+        )}
+        <MirrorController
+          projectId={projectId}
+          projectDoc={doc}
+          activeDocId={activeEntry?.id ?? null}
+        />
+        {dialog?.type === 'goals' && <GoalsDialog onClose={() => setDialog(null)} />}
         {dialog?.type === 'ao3' && <Ao3Dialog html={dialog.html} onClose={() => setDialog(null)} />}
         <ToastHost />
       </div>

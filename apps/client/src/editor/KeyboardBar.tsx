@@ -2,7 +2,7 @@ import type { KeyBinding } from '@codemirror/view'
 import { useEffect, useState, type ReactNode } from 'react'
 import { yUndoManagerKeymap } from 'y-codemirror.next'
 import { runOnEditor, useActiveEditor } from './activeEditor'
-import { insertSceneBreak, toggleWrap } from './commands'
+import { insertNote, insertSceneBreak, toggleWrap } from './commands'
 import styles from './KeyboardBar.module.css'
 
 // y-codemirror.next only exports undo/redo through its keymap.
@@ -49,6 +49,9 @@ export function KeyboardBar() {
       </Key>
       <Key label="Scene break" onPress={() => runOnEditor(insertSceneBreak)}>
         ⁂
+      </Key>
+      <Key label="Add note" onPress={() => runOnEditor(insertNote)}>
+        <span className={styles.done}>Note</span>
       </Key>
       <span className={styles.spacer} />
       <Key label="Undo" onPress={() => runOnEditor(undo)}>

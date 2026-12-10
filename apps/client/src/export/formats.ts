@@ -1,3 +1,4 @@
+import type { StoryDetails } from '@spanreed/model'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { parseProse, spansToPlain, type Block, type Span } from './prose'
 
@@ -16,7 +17,8 @@ export interface ExportDoc {
 
 export interface ExportProject {
   title: string
-  author?: string
+  /** Pen name, summary, fandom tags… (optional; see Story details). */
+  details?: Partial<StoryDetails>
   chapters: ExportDoc[]
   notes: ExportDoc[]
 }
@@ -94,7 +96,9 @@ export function projectToHtml(project: ExportProject): string {
 <style>
   body { max-width: 38em; margin: 3em auto; padding: 0 1.2em; font: 1.1rem/1.7 Georgia, 'Iowan Old Style', serif; color: #2b2a27; background: #faf9f5; }
   h1 { font-weight: normal; margin: 3em 0 1.2em; }
-  .title { text-align: center; font-size: 2.4em; margin-top: 1em; }
+  .title { text-align: center; font-size: 2.4em; margin-top: 1em; margin-bottom: 0.3em; }
+  .byline { text-align: center; color: #6f6b63; margin-bottom: 3em; }
+  .summary { font-style: normal; color: #6f6b63; border-left: 2px solid #e6e3da; padding-left: 1em; }
   hr { border: 0; text-align: center; margin: 2em 0; }
   hr::after { content: '⁂'; color: #9c978d; }
   blockquote { margin: 1em 2em; font-style: italic; }
@@ -103,6 +107,8 @@ export function projectToHtml(project: ExportProject): string {
 </head>
 <body>
 <h1 class="title">${escapeHtml(project.title)}</h1>
+${project.details?.author ? `<p class="byline">${escapeHtml(project.details.author)}</p>` : ''}
+${project.details?.summary ? `<blockquote class="summary">${blocksToHtml(parseProse(project.details.summary))}</blockquote>` : ''}
 ${chapters}
 </body>
 </html>
@@ -136,35 +142,48 @@ function withFrontMatter(doc: ExportDoc): string {
 }
 
 /** Files for one project, under `prefix`. The format PLAN.md describes: readable without the app. */
-export function projectFiles(project: ExportProject, prefix = ''): Zippable {
-  const files: Zippable = {}
-  const pad =
-    String(project.chapters.length).length < 2 ? 2 : String(project.chapters.length).length
+/**
+ * The project as text files: numbered chapters and notes with front matter, plus
+ * project.json (with story details). The format PLAN.md describes: readable without the app.
+ * Used by the Markdown export, the backup and the desktop folder mirror.
+ */
+export function projectTextFiles(
+  project: ExportProject,
+  prefix = '',
+  { timestamp = true }: { timestamp?: boolean } = {},
+): Record<string, string> {
+  const files: Record<string, string> = {}
+  const pad = Math.max(2, String(project.chapters.length).length)
   project.chapters.forEach((c, i) => {
     const name = `${String(i + 1).padStart(pad, '0')}-${slug(c.title, 'chapter')}.md`
-    files[`${prefix}chapters/${name}`] = strToU8(
-      withFrontMatter({ ...c, title: chapterTitle(c, i) }),
-    )
+    files[`${prefix}chapters/${name}`] = withFrontMatter({ ...c, title: chapterTitle(c, i) })
   })
   const used = new Set<string>()
   for (const n of project.notes) {
     let name = slug(n.title, 'note')
     while (used.has(name)) name += '-2'
     used.add(name)
-    files[`${prefix}notes/${name}.md`] = strToU8(withFrontMatter(n))
+    files[`${prefix}notes/${name}.md`] = withFrontMatter(n)
   }
-  files[`${prefix}project.json`] = strToU8(
+  files[`${prefix}project.json`] =
     JSON.stringify(
       {
         title: project.title,
         chapters: project.chapters.map((c, i) => chapterTitle(c, i)),
-        exportedAt: new Date().toISOString(),
+        ...(project.details ? { details: project.details } : {}),
+        ...(timestamp ? { exportedAt: new Date().toISOString() } : {}),
         exportedBy: 'Spanreed',
       },
       null,
       2,
-    ) + '\n',
-  )
+    ) + '\n'
+  return files
+}
+
+export function projectFiles(project: ExportProject, prefix = ''): Zippable {
+  const files: Zippable = {}
+  for (const [path, text] of Object.entries(projectTextFiles(project, prefix)))
+    files[path] = strToU8(text)
   return files
 }
 
@@ -191,11 +210,15 @@ hr::after { content: '* * *'; }
 blockquote { margin: 1em 1.5em; font-style: italic; }
 .title-page { text-align: center; margin-top: 30%; }
 .title-page h1 { font-size: 2em; }
+.summary { margin-top: 3em; font-style: italic; }
+.summary p { text-indent: 0; margin-bottom: 0.6em; }
 `
 
 export function projectToEpub(project: ExportProject, now = new Date()): Uint8Array {
   const id = `urn:uuid:${crypto.randomUUID()}`
-  const author = project.author?.trim() || 'Anonymous'
+  const author = project.details?.author?.trim() || 'Anonymous'
+  const summary = project.details?.summary?.trim() ?? ''
+  const subjects = [...(project.details?.fandoms ?? []), ...(project.details?.tags ?? [])]
   const chapters = project.chapters.map((c, i) => ({
     file: `chapter-${i + 1}.xhtml`,
     title: chapterTitle(c, i),
@@ -221,7 +244,17 @@ export function projectToEpub(project: ExportProject, now = new Date()): Uint8Ar
     <dc:identifier id="bookid">${id}</dc:identifier>
     <dc:title>${escapeHtml(project.title)}</dc:title>
     <dc:creator>${escapeHtml(author)}</dc:creator>
-    <dc:language>en</dc:language>
+    <dc:language>en</dc:language>${
+      summary
+        ? `
+    <dc:description>${escapeHtml(summary)}</dc:description>`
+        : ''
+    }${subjects
+      .map(
+        (t) => `
+    <dc:subject>${escapeHtml(t)}</dc:subject>`,
+      )
+      .join('')}
     <meta property="dcterms:modified">${now.toISOString().replace(/\.\d+Z$/, 'Z')}</meta>
   </metadata>
   <manifest>
@@ -253,7 +286,7 @@ export function projectToEpub(project: ExportProject, now = new Date()): Uint8Ar
     'OEBPS/title.xhtml': strToU8(
       xhtml(
         project.title,
-        `<div class="title-page"><h1>${escapeHtml(project.title)}</h1><p>${escapeHtml(author)}</p></div>`,
+        `<div class="title-page"><h1>${escapeHtml(project.title)}</h1><p>${escapeHtml(author)}</p></div>${summary ? `<div class="summary">${blocksToHtml(parseProse(summary))}</div>` : ''}`,
       ),
     ),
   }
@@ -277,6 +310,19 @@ export async function projectToDocx(project: ExportProject): Promise<Blob> {
       children: [new TextRun(project.title)],
     }),
   ]
+  if (project.details?.author) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun(project.details.author)],
+      }),
+    )
+  }
+  for (const b of parseProse(project.details?.summary ?? '')) {
+    if (b.type !== 'sceneBreak') {
+      children.push(new Paragraph({ spacing: { before: 240 }, children: runs(b.spans) }))
+    }
+  }
   project.chapters.forEach((c, i) => {
     children.push(
       new Paragraph({

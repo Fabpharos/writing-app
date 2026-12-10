@@ -33,6 +33,19 @@ export const editorTheme = EditorView.theme({
   '.cm-h3': { fontSize: '1.15em', paddingTop: '0.4em !important' },
 
   '.cm-md-hidden': { fontSize: '0' },
+  '.cm-note': {
+    display: 'inline-block',
+    padding: '0 6px',
+    margin: '0 2px',
+    borderRadius: '999px',
+    background: 'var(--accent-soft)',
+    color: 'var(--text-muted)',
+    fontFamily: 'var(--font-ui)',
+    fontSize: '0.7em',
+    lineHeight: '1.6',
+    verticalAlign: '0.15em',
+    cursor: 'text',
+  },
   '.cm-scene-break-line': { textAlign: 'center', color: 'var(--text-faint)' },
   '.cm-scene-break': { letterSpacing: '0.5em', userSelect: 'none' },
 })
@@ -47,6 +60,13 @@ const highlight = HighlightStyle.define([
   { tag: t.quote, color: 'var(--text-muted)', fontStyle: 'italic' },
   { tag: t.link, color: 'var(--accent)' },
   { tag: t.url, color: 'var(--text-faint)' },
+  // Notes being edited: quiet, so they don't read as story text.
+  {
+    tag: t.comment,
+    color: 'var(--text-muted)',
+    backgroundColor: 'var(--accent-soft)',
+    fontStyle: 'italic',
+  },
   { tag: t.monospace, fontFamily: 'ui-monospace, monospace', fontSize: '0.9em' },
 ])
 

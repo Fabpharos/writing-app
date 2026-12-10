@@ -63,3 +63,69 @@ export function updateProjectEntry(
     }
   })
 }
+
+// ---------------------------------------------------------------- Writing goal and word log
+
+const settingsMap = (doc: Y.Doc) => doc.getMap<unknown>('settings')
+/** Key `${YYYY-MM-DD}|${deviceId}` → words written that day on that device. */
+const wordLogMap = (doc: Y.Doc) => doc.getMap<number>('wordLog')
+
+/** Words per day to aim for; 0 means no goal. Syncs to all devices. */
+export function getDailyGoal(doc: Y.Doc): number {
+  const v = settingsMap(doc).get('dailyGoal')
+  return typeof v === 'number' && v > 0 ? Math.round(v) : 0
+}
+
+export function setDailyGoal(doc: Y.Doc, words: number): void {
+  settingsMap(doc).set('dailyGoal', Math.max(0, Math.round(words)))
+}
+
+/** Local calendar date, YYYY-MM-DD. */
+export function dayKey(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/**
+ * Adds words written on this device today (negative after deleting; a day never
+ * goes below zero). Each device only ever writes its own key, so devices writing
+ * on the same day can't overwrite each other's counts.
+ */
+export function addWordsToday(doc: Y.Doc, deviceId: string, delta: number, now = new Date()): void {
+  if (!delta) return
+  const key = `${dayKey(now)}|${deviceId}`
+  const log = wordLogMap(doc)
+  log.set(key, Math.max(0, (log.get(key) ?? 0) + delta))
+}
+
+/** Words per day across all devices. */
+export function dailyTotals(doc: Y.Doc): Map<string, number> {
+  const totals = new Map<string, number>()
+  wordLogMap(doc).forEach((words, key) => {
+    const day = key.split('|')[0]!
+    totals.set(day, (totals.get(day) ?? 0) + (typeof words === 'number' ? words : 0))
+  })
+  return totals
+}
+
+/**
+ * Consecutive days, ending today, on which the goal was met (any writing counts
+ * when there's no goal). Today not being done yet doesn't break the streak.
+ */
+export function currentStreak(totals: Map<string, number>, goal: number, now = new Date()): number {
+  const met = (date: Date) => {
+    const w = totals.get(dayKey(date)) ?? 0
+    return goal > 0 ? w >= goal : w > 0
+  }
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  let streak = 0
+  if (met(day)) streak++
+  for (;;) {
+    day.setDate(day.getDate() - 1)
+    if (!met(day)) break
+    streak++
+  }
+  return streak
+}
