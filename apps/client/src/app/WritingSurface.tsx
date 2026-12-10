@@ -1,58 +1,152 @@
-import { countWords } from '@spanreed/model'
-import { Fragment, useMemo } from 'react'
+import { updateDoc, type DocEntry } from '@spanreed/model'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import type * as Y from 'yjs'
+import { docName } from '../data/docStore'
+import { useYDoc } from '../data/hooks'
+import { Editor } from '../editor/Editor'
+import { sessionWords, useSession } from './uiStore'
 import styles from './WritingSurface.module.css'
 
 interface Props {
-  title: string
-  text: string
+  projectDoc: Y.Doc
+  entry: DocEntry
+  /** 1-based chapter number, or 0 for notes. */
+  chapterNumber: number
+  projectWords: number
+  /** Changes to a new value when the title should take focus (e.g. a new chapter). */
+  focusTitle: number
 }
 
-/**
- * Phase 0 stand-in for the editor: renders Markdown-ish prose read-only so the
- * typography and layout can be judged. Replaced by CodeMirror + Yjs in Phase 1.
- */
-export function WritingSurface({ title, text }: Props) {
-  const blocks = useMemo(() => text.split(/\n{2,}/), [text])
-  const words = useMemo(() => countWords(text), [text])
+export function WritingSurface({
+  projectDoc,
+  entry,
+  chapterNumber,
+  projectWords,
+  focusTitle,
+}: Props) {
+  const content = useYDoc(docName.content(entry.id))
+  const scroller = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLInputElement>(null)
+  const session = useSession()
+  const [statusPinned, setStatusPinned] = useState(false)
+
+  // A new chapter opens with its title selected, ready to type over.
+  const [initialFocusTitle] = useState(focusTitle)
+  const wantsTitleFocus = focusTitle > 0 && focusTitle === initialFocusTitle
+
+  useEffect(() => {
+    if (wantsTitleFocus) titleRef.current?.focus()
+  }, [wantsTitleFocus])
+
+  const onWordCount = useCallback(
+    (words: number) => {
+      updateDoc(projectDoc, entry.id, { words })
+      session.record(entry.id, words)
+    },
+    [projectDoc, entry.id, session],
+  )
+
+  const focusEditor = () => {
+    scroller.current?.querySelector<HTMLElement>('.cm-content')?.focus()
+  }
+
+  const kindLabel = entry.kind === 'chapter' ? `Chapter ${chapterNumber}` : 'Note'
 
   return (
-    <div className={styles.scroller}>
+    <div className={styles.scroller} ref={scroller}>
       <article className={styles.column}>
-        <h1 className={styles.title}>{title}</h1>
-        {blocks.map((block, i) =>
-          block.trim() === '***' ? (
-            <div key={i} className={styles.sceneBreak} role="separator" aria-label="Scene break">
-              ⁂
-            </div>
-          ) : (
-            <p key={i} className={styles.paragraph}>
-              <Inline text={block} />
-            </p>
-          ),
+        <div className={styles.kicker}>{kindLabel}</div>
+        <TitleField
+          inputRef={titleRef}
+          value={entry.title}
+          placeholder={entry.kind === 'chapter' ? 'Untitled chapter' : 'Untitled note'}
+          onChange={(title) => updateDoc(projectDoc, entry.id, { title })}
+          onEnter={focusEditor}
+        />
+        {content?.ready ? (
+          <Editor
+            doc={content.doc}
+            autoFocus={!wantsTitleFocus}
+            onWordCount={onWordCount}
+            placeholderText={entry.kind === 'chapter' ? 'Start writing…' : 'Jot it down…'}
+          />
+        ) : (
+          <div className={styles.loading} aria-busy="true" />
         )}
       </article>
 
-      <footer className={styles.status} aria-live="polite">
-        <span>{words.toLocaleString()} words</span>
-        <span className={styles.dot} aria-hidden="true" />
-        <span>Saved on this device</span>
+      <footer
+        className={styles.status}
+        data-pinned={statusPinned}
+        onClick={() => setStatusPinned((p) => !p)}
+        aria-live="polite"
+      >
+        <span>{entry.words.toLocaleString()} words</span>
+        <Dot />
+        <span>{sessionWords(session).toLocaleString()} this session</span>
+        {entry.kind === 'chapter' && (
+          <>
+            <Dot />
+            <span>{projectWords.toLocaleString()} in story</span>
+          </>
+        )}
+        <span className={styles.saved}>
+          <Dot />
+          <span>Saved on this device</span>
+        </span>
       </footer>
     </div>
   )
 }
 
-/** Renders *italic* and **bold** spans. Enough for the mock; CodeMirror takes over later. */
-function Inline({ text }: { text: string }) {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g)
+function Dot() {
+  return <span className={styles.dot} aria-hidden="true" />
+}
+
+/**
+ * Title input with local state, so typing never fights the Yjs round-trip.
+ * Picks up changes from elsewhere (e.g. another device) while not focused.
+ */
+function TitleField({
+  inputRef,
+  value,
+  placeholder,
+  onChange,
+  onEnter,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>
+  value: string
+  placeholder: string
+  onChange: (value: string) => void
+  onEnter: () => void
+}) {
+  const [draft, setDraft] = useState(value)
+  const [focused, setFocused] = useState(false)
+  const shown = focused ? draft : value
+
   return (
-    <>
-      {parts.map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**'))
-          return <strong key={i}>{part.slice(2, -2)}</strong>
-        if (part.startsWith('*') && part.endsWith('*') && part.length > 1)
-          return <em key={i}>{part.slice(1, -1)}</em>
-        return <Fragment key={i}>{part}</Fragment>
-      })}
-    </>
+    <input
+      ref={inputRef}
+      className={styles.title}
+      value={shown}
+      placeholder={placeholder}
+      aria-label="Title"
+      onFocus={(e) => {
+        setDraft(value)
+        setFocused(true)
+        e.currentTarget.select()
+      }}
+      onBlur={() => setFocused(false)}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        onChange(e.target.value)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          onEnter()
+        }
+      }}
+    />
   )
 }

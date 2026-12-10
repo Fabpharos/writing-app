@@ -5,15 +5,6 @@ export type ChapterStatus = (typeof CHAPTER_STATUSES)[number]
 
 export type DocKind = 'chapter' | 'note'
 
-export interface DocMeta {
-  id: string
-  kind: DocKind
-  title: string
-  status: ChapterStatus
-  synopsis?: string
-  pov?: string
-}
-
 /** Fanfic-specific metadata shown on the project overview and used for AO3 export. */
 export interface FanficMeta {
   fandoms: string[]
@@ -23,15 +14,4 @@ export interface FanficMeta {
   warnings: string[]
   tags: string[]
   summary?: string
-}
-
-export interface ProjectMeta {
-  id: string
-  title: string
-  /** Chapter ids in reading order. */
-  chapterOrder: string[]
-  docs: Record<string, DocMeta>
-  fanfic?: FanficMeta
-  createdAt: string
-  updatedAt: string
 }

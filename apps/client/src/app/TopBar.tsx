@@ -1,4 +1,4 @@
-import { MoonIcon, SidebarIcon, SunIcon, SystemIcon } from '../ui/icons'
+import { CommandIcon, MoonIcon, SidebarIcon, SunIcon, SystemIcon } from '../ui/icons'
 import type { ThemeChoice } from './useTheme'
 import styles from './TopBar.module.css'
 
@@ -8,6 +8,7 @@ interface Props {
   onToggleSidebar: () => void
   themeChoice: ThemeChoice
   onCycleTheme: () => void
+  onOpenPalette: () => void
 }
 
 const themeLabel: Record<ThemeChoice, string> = {
@@ -16,7 +17,14 @@ const themeLabel: Record<ThemeChoice, string> = {
   dark: 'Theme: dark (click for system)',
 }
 
-export function TopBar({ title, sidebarOpen, onToggleSidebar, themeChoice, onCycleTheme }: Props) {
+export function TopBar({
+  title,
+  sidebarOpen,
+  onToggleSidebar,
+  themeChoice,
+  onCycleTheme,
+  onOpenPalette,
+}: Props) {
   const ThemeIcon =
     themeChoice === 'light' ? SunIcon : themeChoice === 'dark' ? MoonIcon : SystemIcon
   return (
@@ -33,6 +41,14 @@ export function TopBar({ title, sidebarOpen, onToggleSidebar, themeChoice, onCyc
       <span className={styles.title} data-visible={!sidebarOpen}>
         {title}
       </span>
+      <button
+        className={styles.iconButton}
+        onClick={onOpenPalette}
+        aria-label="Commands"
+        title="Commands (Ctrl+K)"
+      >
+        <CommandIcon />
+      </button>
       <button
         className={styles.iconButton}
         onClick={onCycleTheme}

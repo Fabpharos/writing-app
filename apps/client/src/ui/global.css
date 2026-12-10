@@ -52,3 +52,7 @@ button {
     animation-duration: 0ms !important;
   }
 }
+
+.editor-host {
+  min-height: 50vh;
+}

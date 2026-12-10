@@ -25,3 +25,40 @@
     opacity: 0;
   }
 }
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--text-muted);
+}
+
+.emptyButton {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 500;
+}
+
+/* Focus mode: only the words. The top bar fades back in on hover. */
+.shell[data-focus='true'] header {
+  opacity: 0;
+  transition: opacity var(--slow) var(--ease);
+}
+
+.shell[data-focus='true'] header:hover,
+.shell[data-focus='true'] header:focus-within {
+  opacity: 1;
+}
+
+.shell[data-focus='true'] footer {
+  opacity: 0;
+}
+
+.shell[data-focus='true'] footer:hover {
+  opacity: 1;
+}

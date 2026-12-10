@@ -1,0 +1,94 @@
+import { defaultKeymap, indentLess, insertNewlineAndIndent } from '@codemirror/commands'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { EditorState } from '@codemirror/state'
+import { EditorView, keymap, placeholder } from '@codemirror/view'
+import { countWords } from '@spanreed/model'
+import { useEffect, useRef } from 'react'
+import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
+import * as Y from 'yjs'
+import { insertSceneBreak, toggleWrap } from './commands'
+import { livePreview } from './livePreview'
+import { editorHighlighting, editorTheme } from './theme'
+
+interface Props {
+  /** The chapter/note Y.Doc. Its text lives in the "body" Y.Text. */
+  doc: Y.Doc
+  placeholderText?: string
+  autoFocus?: boolean
+  onWordCount?: (words: number) => void
+}
+
+const WORD_COUNT_DELAY_MS = 400
+
+export function Editor({ doc, placeholderText = 'Start writing…', autoFocus, onWordCount }: Props) {
+  const host = useRef<HTMLDivElement>(null)
+  const onWordCountRef = useRef(onWordCount)
+  useEffect(() => {
+    onWordCountRef.current = onWordCount
+  }, [onWordCount])
+
+  useEffect(() => {
+    const ytext = doc.getText('body')
+    const undoManager = new Y.UndoManager(ytext, { captureTimeout: 600 })
+
+    const view = new EditorView({
+      parent: host.current!,
+      state: EditorState.create({
+        doc: ytext.toString(),
+        extensions: [
+          // Fiction-friendly Markdown: no setext headings (a "---" under a paragraph
+          // stays a scene break) and no indented code blocks (indented prose stays prose).
+          markdown({
+            base: markdownLanguage,
+            extensions: [{ remove: ['SetextHeading', 'IndentedCode'] }],
+          }),
+          yCollab(ytext, null, { undoManager }),
+          keymap.of([
+            { key: 'Mod-b', run: toggleWrap('**') },
+            { key: 'Mod-i', run: toggleWrap('*') },
+            { key: 'Mod-Shift-x', run: toggleWrap('~~') },
+            { key: 'Mod-Enter', run: insertSceneBreak },
+            { key: 'Enter', run: insertNewlineAndIndent },
+            { key: 'Shift-Tab', run: indentLess },
+            ...yUndoManagerKeymap,
+            ...defaultKeymap,
+          ]),
+          EditorView.lineWrapping,
+          EditorView.contentAttributes.of({
+            spellcheck: 'true',
+            autocorrect: 'on',
+            autocapitalize: 'sentences',
+            'aria-label': 'Chapter text',
+          }),
+          placeholder(placeholderText),
+          livePreview,
+          editorTheme,
+          editorHighlighting,
+        ],
+      }),
+    })
+
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const report = () => onWordCountRef.current?.(countWords(ytext.toString()))
+    const scheduleCount = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(report, WORD_COUNT_DELAY_MS)
+    }
+    ytext.observe(scheduleCount)
+    report()
+
+    if (autoFocus) view.focus()
+
+    return () => {
+      if (timer) clearTimeout(timer)
+      ytext.unobserve(scheduleCount)
+      report()
+      view.destroy()
+      undoManager.destroy()
+    }
+    // Recreate the editor only when switching to a different document.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc])
+
+  return <div ref={host} className="editor-host" />
+}

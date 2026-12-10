@@ -41,4 +41,18 @@ After changing `apps/server/wrangler.jsonc`, regenerate binding types with `npm 
 
 ## Keyboard
 
-- `Ctrl+\` toggle sidebar
+| Keys                | Action                                                      |
+| ------------------- | ----------------------------------------------------------- |
+| `Ctrl+K`            | Command palette (commands, jump to chapter, switch project) |
+| `Ctrl+\`            | Show/hide sidebar                                           |
+| `Ctrl+Shift+F`      | Focus mode (`Esc` to leave)                                 |
+| `Ctrl+Alt+N`        | New chapter after the current one                           |
+| `Ctrl+B` / `Ctrl+I` | Bold / italic                                               |
+| `Ctrl+Enter`        | Insert a scene break                                        |
+| `Alt+↑` / `Alt+↓`   | Move the focused chapter in the sidebar                     |
+
+On a Mac, use `Cmd` instead of `Ctrl`.
+
+## Where writing is stored
+
+Everything is saved on the device as you type, in the browser's IndexedDB (the desktop app uses its own built-in browser storage). Each project and each chapter/note is a separate Yjs document, ready for Phase 2 sync.
