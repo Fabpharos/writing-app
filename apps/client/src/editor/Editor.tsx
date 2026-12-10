@@ -6,6 +6,7 @@ import { countWords } from '@spanreed/model'
 import { useEffect, useRef } from 'react'
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import * as Y from 'yjs'
+import { useActiveEditor } from './activeEditor'
 import { insertSceneBreak, toggleWrap } from './commands'
 import { livePreview } from './livePreview'
 import { editorHighlighting, editorTheme } from './theme'
@@ -55,6 +56,12 @@ export function Editor({ doc, placeholderText = 'Start writing…', autoFocus, o
             ...defaultKeymap,
           ]),
           EditorView.lineWrapping,
+          // Keep the caret clear of the phone keyboard bar and the status pill.
+          EditorView.scrollMargins.of(() => ({ bottom: 96 })),
+          EditorView.focusChangeEffect.of((_state, focused) => {
+            useActiveEditor.setState({ focused })
+            return null
+          }),
           EditorView.contentAttributes.of({
             spellcheck: 'true',
             autocorrect: 'on',
@@ -84,12 +91,16 @@ export function Editor({ doc, placeholderText = 'Start writing…', autoFocus, o
     ytext.observe(scheduleCount)
     report()
 
+    useActiveEditor.setState({ view, focused: view.hasFocus })
     if (autoFocus) view.focus()
 
     return () => {
       if (timer) clearTimeout(timer)
       ytext.unobserve(scheduleCount)
       report()
+      if (useActiveEditor.getState().view === view) {
+        useActiveEditor.setState({ view: null, focused: false })
+      }
       view.destroy()
       undoManager.destroy()
     }

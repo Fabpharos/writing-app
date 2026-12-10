@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:server"],
       "port": 8787
+    },
+    {
+      "name": "web-built",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "preview", "-w", "@spanreed/client", "--", "--outDir", "dist-pwa"],
+      "port": 4173
     }
   ]
 }

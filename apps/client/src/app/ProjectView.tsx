@@ -12,6 +12,10 @@ import { useDocValue, useYDoc } from '../data/hooks'
 import { createProject, markOpened } from './actions'
 import styles from './App.module.css'
 import { CommandPalette, type Command } from './CommandPalette'
+import { KeyboardBar } from '../editor/KeyboardBar'
+import { useActiveEditor } from '../editor/activeEditor'
+import { UpdateToast } from './PwaPrompts'
+import { promptInstall, usePwa } from './pwa'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { useUi } from './uiStore'
@@ -36,6 +40,8 @@ export function ProjectView({ library, projects, projectId }: Props) {
   const theme = useTheme()
   const isNarrow = useMediaQuery('(max-width: 767px)')
   const [titleFocusKey, setTitleFocusKey] = useState(0)
+  const canInstall = usePwa((s) => s.installEvent !== null)
+  const writing = useActiveEditor((s) => s.focused)
 
   const storedActive = ui.activeDocByProject[projectId]
   const visible = [...project.chapters, ...project.notes]
@@ -118,6 +124,9 @@ export function ProjectView({ library, projects, projectId }: Props) {
     { id: 'sidebar', label: 'Toggle sidebar', hint: 'Ctrl+\\', run: ui.toggleSidebar },
     { id: 'theme', label: 'Change theme', run: theme.cycle },
     { id: 'new-project', label: 'New project', run: () => void newProject() },
+    ...(canInstall
+      ? [{ id: 'install', label: 'Install Spanreed as an app', run: () => void promptInstall() }]
+      : []),
     ...project.chapters.map((c, i) => ({
       id: `go-${c.id}`,
       label: c.title || 'Untitled chapter',
@@ -147,6 +156,7 @@ export function ProjectView({ library, projects, projectId }: Props) {
       className={styles.shell}
       data-layout={isNarrow ? 'narrow' : 'wide'}
       data-focus={ui.focusMode}
+      data-writing={writing}
     >
       <Sidebar
         library={library}
@@ -196,6 +206,8 @@ export function ProjectView({ library, projects, projectId }: Props) {
           )
         )}
       </main>
+      <UpdateToast />
+      {isNarrow && <KeyboardBar />}
       {ui.paletteOpen && (
         <CommandPalette commands={commands} onClose={() => ui.setPaletteOpen(false)} />
       )}

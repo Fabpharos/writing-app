@@ -1,8 +1,17 @@
-/// Desktop shell. The whole UI lives in apps/client; this only hosts it in a native window.
-/// Plugins (updater, folder mirror, etc.) get added here in later phases.
+/// Desktop shell. The whole UI lives in apps/client; this hosts it in a native window
+/// and adds desktop-only plugins.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    // In-app updates: the UI checks GitHub Releases for a newer signed build,
+    // installs it, then restarts via the process plugin.
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running Spanreed");
 }

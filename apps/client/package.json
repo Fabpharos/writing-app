@@ -20,18 +20,23 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
     "@spanreed/model": "*",
+    "@spanreed/sync": "*",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "workbox-window": "^7.4.1",
     "y-codemirror.next": "^0.3.6",
     "y-indexeddb": "^9.0.12",
     "yjs": "^13.6.33",
-    "zustand": "^5.1.0",
-    "@spanreed/sync": "*"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

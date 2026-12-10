@@ -7,6 +7,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist',
+      '**/dist-pwa',
       '**/node_modules',
       '**/.wrangler',
       'apps/desktop/src-tauri/target',

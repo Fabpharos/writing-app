@@ -1,0 +1,49 @@
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 70;
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  padding-left: max(var(--space-2), env(safe-area-inset-left));
+  padding-right: max(var(--space-2), env(safe-area-inset-right));
+  background: var(--bg-sidebar);
+  border-top: 1px solid var(--border);
+}
+
+/* Only on touch screens: keyboards on desktop have shortcuts. */
+@media (pointer: coarse) {
+  .bar {
+    display: flex;
+  }
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  min-width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  font-family: var(--font-prose);
+  font-size: 1.15rem;
+  color: var(--text-muted);
+}
+
+.key:active {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.done {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  color: var(--accent);
+}

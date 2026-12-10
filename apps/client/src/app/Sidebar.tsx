@@ -16,6 +16,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type * as Y from 'yjs'
 import { ChevronIcon, MoreIcon, NoteIcon, PlusIcon } from '../ui/icons'
 import { AccountButton } from '../sync/AccountButton'
+import { IosInstallHint } from './PwaPrompts'
 import { Menu, type MenuItem } from '../ui/Menu'
 import styles from './Sidebar.module.css'
 
@@ -111,6 +112,7 @@ export function Sidebar(props: Props) {
         )}
 
         <div className={styles.footer}>
+          <IosInstallHint />
           <AccountButton />
         </div>
       </div>

@@ -84,3 +84,28 @@ SPANREED_E2E_URL=http://localhost:8787 npx vitest run --project server e2e
 3. Set `BETTER_AUTH_URL` and `ALLOWED_ORIGINS` in `wrangler.jsonc` to the real URLs.
 4. `npm run db:migrate:remote -w @spanreed/server`, then `npm run deploy:server`.
 5. Build the client with `VITE_API_URL` set to the Worker's URL.
+
+## Installing
+
+**Web / phones.** The web app is installable and works offline once loaded (a service worker caches the whole app). Chrome and Edge offer "Install" in the address bar or the command palette; on iPhone and iPad use Share → Add to Home Screen, which also stops iOS from clearing the app's storage. New versions download in the background and a quiet "Reload" prompt switches over.
+
+To try the installable build locally: `npx vite build --outDir dist-pwa` in `apps/client`, then `npm run preview -w @spanreed/client -- --outDir dist-pwa` and open http://localhost:4173. (The dev server doesn't run the service worker.)
+
+**Desktop.** `npm run build:desktop` builds installers for the current OS into `apps/desktop/src-tauri/target/release/bundle`.
+
+## Releasing desktop builds
+
+Pushing a tag like `v0.2.0` runs `.github/workflows/release.yml`, which builds Windows, macOS and Linux installers and attaches them to a draft GitHub Release. Publishing the draft makes installed copies offer the update.
+
+One-time setup:
+
+1. Generate the updater signing key (keep the private key safe and out of the repo):
+   ```sh
+   npx tauri signer generate -w ~/.tauri/spanreed-updater.key
+   ```
+2. Put the printed **public** key in `apps/desktop/src-tauri/tauri.conf.json` → `plugins.updater.pubkey`.
+3. Replace `OWNER/REPO` in `plugins.updater.endpoints` with the GitHub repository.
+4. In the repository settings add secrets `TAURI_SIGNING_PRIVATE_KEY` (the private key file's contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and a variable `SPANREED_API_URL` (the deployed server URL). Add that URL to the `connect-src` list in `tauri.conf.json` too.
+5. Bump `version` in `tauri.conf.json` before tagging; the updater only offers higher versions.
+
+Unsigned Windows installers show a SmartScreen warning, and macOS builds need an Apple Developer account to be notarised (see PLAN.md, Phase 6).

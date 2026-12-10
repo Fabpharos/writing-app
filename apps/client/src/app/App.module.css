@@ -62,3 +62,10 @@
 .shell[data-focus='true'] footer:hover {
   opacity: 1;
 }
+
+/* Phones: while the keyboard is up, the status pill makes way for the keyboard bar. */
+@media (pointer: coarse) {
+  .shell[data-writing='true'] footer {
+    display: none;
+  }
+}
