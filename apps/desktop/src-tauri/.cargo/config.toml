@@ -1,0 +1,4 @@
+# HTTP/2 multiplexing makes crate downloads hang on some networks (seen on the main dev PC).
+# Downloads still work fine without it, just over separate connections.
+[http]
+multiplexing = false

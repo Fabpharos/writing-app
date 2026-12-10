@@ -1,0 +1,38 @@
+{
+  "name": "spanreed",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/client",
+    "apps/server",
+    "apps/desktop",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @spanreed/client",
+    "dev:server": "npm run dev -w @spanreed/server",
+    "dev:desktop": "npm run dev -w @spanreed/desktop",
+    "build": "npm run build -w @spanreed/client",
+    "build:desktop": "npm run build -w @spanreed/desktop",
+    "deploy:server": "npm run deploy -w @spanreed/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

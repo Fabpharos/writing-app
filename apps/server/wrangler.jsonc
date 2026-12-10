@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spanreed-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  "vars": {
+    // Origins allowed to call the API (web app in dev, Tauri desktop webview).
+    "ALLOWED_ORIGINS": "http://localhost:5173,tauri://localhost,http://tauri.localhost",
+  },
+
+  // One Durable Object per project: the live sync hub (Phase 2).
+  "durable_objects": {
+    "bindings": [{ "name": "PROJECT_ROOM", "class_name": "ProjectRoom" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProjectRoom"] }],
+
+  // Added in Phase 2, once created with `wrangler d1 create` / `wrangler r2 bucket create`:
+  // "d1_databases": [{ "binding": "DB", "database_name": "spanreed", "database_id": "<id>" }],
+  // "r2_buckets": [{ "binding": "SNAPSHOTS", "bucket_name": "spanreed-snapshots" }]
+}

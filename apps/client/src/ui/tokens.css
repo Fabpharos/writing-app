@@ -1,0 +1,115 @@
+/*
+ * Design tokens. Every colour, size and timing in the app comes from here.
+ * Light is the default; dark applies via the system setting or [data-theme='dark'].
+ */
+
+:root {
+  /* Type */
+  --font-prose: 'Literata Variable', 'Iowan Old Style', Georgia, serif;
+  --font-ui: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-prose: 1.1875rem;
+  --text-title: 2rem;
+
+  --leading-ui: 1.45;
+  --leading-prose: 1.75;
+
+  /* Space (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
+
+  /* Shape and motion */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --fast: 150ms;
+  --slow: 260ms;
+
+  /* Layout */
+  --sidebar-width: 272px;
+  --column-width: 680px;
+  --touch-target: 44px;
+
+  /* Colour: light */
+  --bg: #faf9f5;
+  --bg-sidebar: #f3f1ea;
+  --bg-hover: #ebe8df;
+  --bg-active: #e4e0d4;
+  --bg-raised: #ffffff;
+  --text: #2b2a27;
+  --text-muted: #6f6b63;
+  --text-faint: #9c978d;
+  --border: #e6e3da;
+  --accent: #c2603c;
+  --accent-soft: #f2dfd5;
+  --selection: #f0d5c8;
+  --focus-ring: #c2603c80;
+
+  --status-idea: #a8a296;
+  --status-draft: #d0a24c;
+  --status-revising: #6f93c9;
+  --status-done: #6fa36f;
+
+  color-scheme: light;
+}
+
+/* Dark values appear twice (explicit choice + system default). Keep the two blocks in sync. */
+:root[data-theme='dark'] {
+  --bg: #1f1e1c;
+  --bg-sidebar: #191817;
+  --bg-hover: #2a2926;
+  --bg-active: #33312d;
+  --bg-raised: #262522;
+  --text: #e8e5dd;
+  --text-muted: #a29e94;
+  --text-faint: #75716a;
+  --border: #34322e;
+  --accent: #d97757;
+  --accent-soft: #3d2a22;
+  --selection: #5a3a2c;
+  --focus-ring: #d9775780;
+
+  --status-idea: #7d786f;
+  --status-draft: #c99a45;
+  --status-revising: #7f9fd1;
+  --status-done: #7fb37f;
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #1f1e1c;
+    --bg-sidebar: #191817;
+    --bg-hover: #2a2926;
+    --bg-active: #33312d;
+    --bg-raised: #262522;
+    --text: #e8e5dd;
+    --text-muted: #a29e94;
+    --text-faint: #75716a;
+    --border: #34322e;
+    --accent: #d97757;
+    --accent-soft: #3d2a22;
+    --selection: #5a3a2c;
+    --focus-ring: #d9775780;
+
+    --status-idea: #7d786f;
+    --status-draft: #c99a45;
+    --status-revising: #7f9fd1;
+    --status-done: #7fb37f;
+
+    color-scheme: dark;
+  }
+}
