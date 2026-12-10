@@ -9,11 +9,17 @@
   "vars": {
     // Public URL of this Worker (Better Auth uses it for callbacks).
     "BETTER_AUTH_URL": "http://localhost:8787",
+    // Sender address for verification and password-reset emails.
+    "EMAIL_FROM": "Spanreed <hello@example.com>",
+    // Set to "true" to block sign-in until the email address is confirmed.
+    "REQUIRE_EMAIL_VERIFICATION": "false",
     // Origins allowed to call the API: web app (dev :5173, built preview :4173), Tauri desktop webview.
     "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,tauri://localhost,http://tauri.localhost",
   },
   // Secrets (set with `wrangler secret put`, or in .dev.vars for local dev):
   //   BETTER_AUTH_SECRET  signs sessions and sync tickets
+  //   RESEND_API_KEY      sends email (without it, emails are printed to the log)
+  //   TURNSTILE_SECRET_KEY  bot check on sign-up and reset emails (optional; off without it)
 
   // Accounts, sessions and project ownership.
   "d1_databases": [
@@ -35,4 +41,40 @@
   // Version history: hourly snapshots of each chapter/note, written by the sync rooms.
   // Create with `wrangler r2 bucket create spanreed-snapshots` before deploying.
   "r2_buckets": [{ "binding": "SNAPSHOTS", "bucket_name": "spanreed-snapshots" }],
+
+  // Rate limits (per IP for sign-in and friends, per user or IP for everything else).
+  "ratelimits": [
+    { "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "API_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+  ],
+
+  // Staging: a full copy of production with its own database, bucket and secrets.
+  // Deploy with `npm run deploy:staging`. Bindings aren't inherited, so they're repeated here.
+  "env": {
+    "staging": {
+      "name": "spanreed-server-staging",
+      "vars": {
+        "BETTER_AUTH_URL": "https://spanreed-server-staging.<your-subdomain>.workers.dev",
+        "EMAIL_FROM": "Spanreed (staging) <hello@example.com>",
+        "REQUIRE_EMAIL_VERIFICATION": "false",
+        "ALLOWED_ORIGINS": "https://staging.<your-web-domain>,tauri://localhost,http://tauri.localhost",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "spanreed-staging",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "SYNC_ROOM", "class_name": "SyncRoom" }],
+      },
+      "r2_buckets": [{ "binding": "SNAPSHOTS", "bucket_name": "spanreed-snapshots-staging" }],
+      "ratelimits": [
+        { "name": "AUTH_LIMITER", "namespace_id": "2001", "simple": { "limit": 10, "period": 60 } },
+        { "name": "API_LIMITER", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
+      ],
+    },
+  },
 }

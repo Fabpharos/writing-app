@@ -32,12 +32,42 @@ app.use('/api/*', async (c, next) => {
   const allowed = allowedOrigins(c.env)
   return cors({
     origin: (origin) => (allowed.includes(origin) ? origin : null),
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', 'x-captcha-response'],
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     // The bearer plugin returns the session token in this header after sign-in.
     exposeHeaders: ['set-auth-token'],
     maxAge: 600,
   })(c, next)
+})
+
+// Sign-in, sign-up and email-sending endpoints get a tighter limit (guessing passwords,
+// mass sign-ups, email spam). Everything else gets a generous one.
+const AUTH_LIMITED =
+  /^\/api\/auth\/(sign-in|sign-up|request-password-reset|forget-password|reset-password|send-verification-email|delete-user)/
+
+/** Max projects per account. Keeps one account from filling storage with empty rooms. */
+export const MAX_PROJECTS_PER_USER = 500
+
+app.use('*', async (c, next) => {
+  const path = new URL(c.req.url).pathname
+  const limited = path.startsWith('/api/') || path.startsWith('/sync/')
+  if (!limited || c.req.method === 'OPTIONS' || path === '/api/health') return next()
+  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown'
+  const auth = AUTH_LIMITED.test(path)
+  const limiter = auth ? c.env.AUTH_LIMITER : c.env.API_LIMITER
+  if (limiter) {
+    const { success } = await limiter.limit({ key: `${auth ? 'auth' : 'api'}:${ip}` })
+    if (!success) {
+      return c.json(
+        { error: 'rate_limited', message: 'Too many attempts. Please wait a minute.' },
+        429,
+        {
+          'Retry-After': '60',
+        },
+      )
+    }
+  }
+  return next()
 })
 
 app.get('/api/health', (c) => c.json({ ok: true, service: 'spanreed', version: VERSION }))
@@ -67,6 +97,17 @@ app.post('/api/projects/:id/claim', requireUser, async (c) => {
   const id = c.req.param('id') ?? ''
   if (!PROJECT_ID.test(id)) return c.json({ error: 'bad_project_id' }, 400)
   const userId = c.get('userId')
+  const existing = await c.env.DB.prepare('select "ownerId" from "project" where "id" = ?')
+    .bind(id)
+    .first<{ ownerId: string }>()
+  if (!existing) {
+    const count = await c.env.DB.prepare('select count(*) as n from "project" where "ownerId" = ?')
+      .bind(userId)
+      .first<{ n: number }>()
+    if ((count?.n ?? 0) >= MAX_PROJECTS_PER_USER) {
+      return c.json({ error: 'too_many_projects' }, 403)
+    }
+  }
   await c.env.DB.prepare(
     'insert into "project" ("id", "ownerId", "createdAt") values (?, ?, ?) on conflict ("id") do nothing',
   )

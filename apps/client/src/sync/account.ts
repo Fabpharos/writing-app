@@ -14,7 +14,13 @@ export interface Account {
   token: string
   userId: string
   email: string
+  /** False until the address is confirmed via the emailed link. */
+  emailVerified: boolean
 }
+
+/** Where email links should bring people back to (the web app; the desktop app has no URL). */
+export const webAppUrl = (): string | undefined =>
+  window.location.protocol.startsWith('http') ? window.location.origin : undefined
 
 interface AccountState {
   account: Account | null
@@ -69,17 +75,26 @@ export async function api<T>(
 }
 
 interface AuthResponse {
-  user: { id: string; email: string }
+  user: { id: string; email: string; emailVerified?: boolean }
 }
 
-async function authenticate(path: string, body: object): Promise<Account> {
+const captchaHeader = (token?: string | null): HeadersInit =>
+  token ? { 'x-captcha-response': token } : {}
+
+async function authenticate(path: string, body: object, captcha?: string | null): Promise<Account> {
   const { data, res } = await api<AuthResponse>(path, {
     method: 'POST',
     body: JSON.stringify(body),
+    headers: captchaHeader(captcha),
   })
   const token = res.headers.get('set-auth-token')
   if (!token) throw new ApiError(500, 'no_token', 'The server didn’t return a session.')
-  const account = { token, userId: data.user.id, email: data.user.email }
+  const account = {
+    token,
+    userId: data.user.id,
+    email: data.user.email,
+    emailVerified: !!data.user.emailVerified,
+  }
   useAccount.getState().setAccount(account)
   return account
 }
@@ -88,9 +103,19 @@ export function signIn(email: string, password: string) {
   return authenticate('/api/auth/sign-in/email', { email, password })
 }
 
-export function signUp(email: string, password: string) {
+export function signUp(email: string, password: string, captcha?: string | null) {
   // Better Auth requires a display name; the part before the @ will do for now.
-  return authenticate('/api/auth/sign-up/email', { email, password, name: email.split('@')[0] })
+  const back = webAppUrl()
+  return authenticate(
+    '/api/auth/sign-up/email',
+    {
+      email,
+      password,
+      name: email.split('@')[0],
+      ...(back ? { callbackURL: `${back}/?email-verified=1` } : {}),
+    },
+    captcha,
+  )
 }
 
 export async function signOut() {
@@ -100,6 +125,52 @@ export async function signOut() {
     // Signing out locally is what matters; the server session expires on its own.
   }
   useAccount.getState().setAccount(null)
+}
+
+/** Re-reads the session: picks up a newly verified email, and signs out if the session ended. */
+export async function refreshAccount(): Promise<void> {
+  const current = useAccount.getState().account
+  if (!current) return
+  try {
+    const { data } = await api<{ user: AuthResponse['user'] } | null>('/api/auth/get-session')
+    if (!data?.user) {
+      useAccount.getState().setAccount(null)
+      return
+    }
+    useAccount.getState().setAccount({ ...current, emailVerified: !!data.user.emailVerified })
+  } catch {
+    // Offline: keep the stored account; sync will retry.
+  }
+}
+
+export async function resendVerification(): Promise<void> {
+  const account = useAccount.getState().account
+  if (!account) return
+  const back = webAppUrl()
+  await api('/api/auth/send-verification-email', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: account.email,
+      ...(back ? { callbackURL: `${back}/?email-verified=1` } : {}),
+    }),
+  })
+}
+
+/** Emails a reset link. Always "succeeds" so it can't be used to check who has an account. */
+export async function requestPasswordReset(email: string, captcha?: string | null): Promise<void> {
+  const back = webAppUrl() ?? API_URL
+  await api('/api/auth/request-password-reset', {
+    method: 'POST',
+    headers: captchaHeader(captcha),
+    body: JSON.stringify({ email, redirectTo: `${back}/reset-password` }),
+  })
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  await api('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, newPassword }),
+  })
 }
 
 /** Turns Better Auth error codes into something a writer can act on. */
@@ -113,6 +184,13 @@ export function friendlyAuthError(err: unknown): string {
       return 'There’s already an account with that email. Try signing in.'
     case 'PASSWORD_TOO_SHORT':
       return 'Use at least 10 characters for your password.'
+    case 'MISSING_RESPONSE':
+    case 'VERIFICATION_FAILED':
+      return 'The bot check didn’t go through. Please try again (or create your account in the web app).'
+    case 'EMAIL_NOT_VERIFIED':
+      return 'Please confirm your email first: check your inbox for the link.'
+    case 'INVALID_TOKEN':
+      return 'That reset link has expired or was already used. Ask for a new one.'
     case 'INVALID_EMAIL':
       return 'That doesn’t look like an email address.'
     case 'network':

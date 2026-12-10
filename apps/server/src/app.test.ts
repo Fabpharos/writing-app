@@ -9,6 +9,37 @@ const env = {
   DB: {},
 } as unknown as Env
 
+describe('rate limits', () => {
+  const limitedEnv = (allow: boolean, seen: string[]) =>
+    ({
+      ...env,
+      AUTH_LIMITER: {
+        limit: async ({ key }: { key: string }) => (seen.push(key), { success: allow }),
+      },
+      API_LIMITER: {
+        limit: async ({ key }: { key: string }) => (seen.push(key), { success: allow }),
+      },
+    }) as unknown as Env
+
+  it('returns 429 when the limiter says no', async () => {
+    const seen: string[] = []
+    const res = await app.request(
+      '/api/auth/sign-in/email',
+      { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.9' } },
+      limitedEnv(false, seen),
+    )
+    expect(res.status).toBe(429)
+    expect(seen).toEqual(['auth:203.0.113.9'])
+  })
+
+  it('uses the general limiter for other API routes and skips health checks', async () => {
+    const seen: string[] = []
+    await app.request('/api/sync/ticket', { method: 'POST' }, limitedEnv(false, seen))
+    await app.request('/api/health', {}, limitedEnv(false, seen))
+    expect(seen).toEqual(['api:unknown'])
+  })
+})
+
 describe('API', () => {
   it('reports health', async () => {
     const res = await app.request('/api/health', {}, env)

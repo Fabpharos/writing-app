@@ -3,7 +3,7 @@ import type { SessionStatus } from '@spanreed/sync'
 import type * as Y from 'yjs'
 import { create } from 'zustand'
 import { acquireDoc, docName, releaseDoc } from '../data/docStore'
-import { api, type Account } from './account'
+import { api, ApiError, type Account } from './account'
 import { RoomConnection } from './roomConnection'
 
 /*
@@ -16,7 +16,15 @@ import { RoomConnection } from './roomConnection'
  * Local saving never depends on any of this.
  */
 
-export type SyncState = 'signed-out' | 'offline' | 'syncing' | 'synced'
+export type SyncState = 'signed-out' | 'offline' | 'syncing' | 'synced' | 'limited'
+
+/** Server refusals that mean "you've hit a limit" rather than a bug. Writing still saves locally. */
+const LIMIT_CODES = new Set([
+  'quota_exceeded',
+  'too_many_docs',
+  'too_many_projects',
+  'rate_limited',
+])
 
 export const useSyncState = create<{ state: SyncState }>(() => ({ state: 'signed-out' }))
 
@@ -30,6 +38,9 @@ class ProjectSync {
   private projectDoc: Y.Doc | null = null
   private onProjectUpdate = () => this.attachAllContent()
 
+  /** Set when the server refused an edit because of a limit. */
+  limited = false
+
   constructor(
     readonly projectId: string,
     private onStatus: () => void,
@@ -40,6 +51,12 @@ class ProjectSync {
     if (this.stopped) return
     this.room = new RoomConnection(`/sync/project/${this.projectId}`)
     this.room.session.onStatus(this.onStatus)
+    this.room.session.onError((code) => {
+      if (LIMIT_CODES.has(code)) {
+        this.limited = true
+        this.onStatus()
+      }
+    })
     this.projectDoc = await this.attachDoc('project', docName.project(this.projectId))
     if (!this.projectDoc || this.stopped) return
     this.projectDoc.on('update', this.onProjectUpdate)
@@ -157,7 +174,12 @@ class SyncManager {
     const ps = new ProjectSync(id, () => this.publish())
     this.active = ps
     this.backgroundDone.add(id)
-    ps.start((pid) => this.claim(pid)).catch(() => {
+    ps.start((pid) => this.claim(pid)).catch((err: unknown) => {
+      if (err instanceof ApiError && LIMIT_CODES.has(err.code)) {
+        ps.limited = true
+        this.publish()
+        return
+      }
       // Claim failed (offline): retry the whole start when the browser is back online.
       window.addEventListener(
         'online',
@@ -230,7 +252,8 @@ class SyncManager {
         this.library?.status ?? 'offline',
         ...(this.active ? [this.active.status] : []),
       ]
-      if (statuses.includes('offline')) state = 'offline'
+      if (this.active?.limited) state = 'limited'
+      else if (statuses.includes('offline')) state = 'offline'
       else if (statuses.includes('syncing')) state = 'syncing'
       else state = 'synced'
     }

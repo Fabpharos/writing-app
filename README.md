@@ -126,3 +126,10 @@ Deploying the server now also needs the history bucket: `npx wrangler r2 bucket 
 - **Notes** (`Ctrl+Alt+M`, or the Note key on phones): writer's notes stored as Markdown comments (`<!-- like this -->`). They show as a small "note" marker, aren't counted, and never appear in exports.
 - **Typewriter scrolling** and **Dim other paragraphs** (`Ctrl+K`): keep the current line centred; fade everything but the paragraph you're on.
 - **Mirror to folder** (desktop app; project menu or `Ctrl+K`): keeps a live Markdown copy of the story in a folder you choose. One-way: edits made in the folder aren't read back.
+
+## Accounts and running the service
+
+- Email confirmation and password reset emails go through Resend when `RESEND_API_KEY` is set; in local dev they're printed in the server log (click the link from there).
+- Bot protection (Cloudflare Turnstile) on sign-up and reset is off unless `TURNSTILE_SECRET_KEY` (server) and `VITE_TURNSTILE_SITE_KEY` (web app) are set.
+- Deleting an account (account menu) erases the user's synced rooms, history snapshots and account; writing on their devices stays.
+- Limits, staging, backups and the restore drill: see [RUNBOOK.md](RUNBOOK.md). Draft legal pages: `apps/client/public/privacy.html` and `terms.html` (need filling in and review before launch).

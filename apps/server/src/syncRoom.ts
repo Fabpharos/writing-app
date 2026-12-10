@@ -1,5 +1,6 @@
 import { RoomCore, type Peer, type UpdateStore } from '@spanreed/sync'
 import { DurableObject } from 'cloudflare:workers'
+import { PURGE_PATH } from './purge'
 import { ROOM_HEADER, SNAPSHOT_INTERVAL_MS, snapshotPrefix } from './rooms'
 
 /*
@@ -17,14 +18,21 @@ interface Attachment {
 }
 
 export class SyncRoom extends DurableObject<Env> {
-  private core: RoomCore
+  private core!: RoomCore
   private peers = new WeakMap<WebSocket, Peer>()
   private roomName: string | null = null
   private lastSnapshot = new Map<string, number>()
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
+    this.init()
+  }
+
+  /** Creates the tables (if needed) and loads state. Also used to start over after a purge. */
+  private init() {
+    const ctx = this.ctx
     const sql = ctx.storage.sql
+    this.lastSnapshot = new Map()
     sql.exec(`create table if not exists updates (
       seq integer primary key autoincrement,
       doc_id text not null,
@@ -52,6 +60,14 @@ export class SyncRoom extends DurableObject<Env> {
       append: (docId, update) => {
         sql.exec('insert into updates (doc_id, data) values (?, ?)', docId, update)
       },
+      usage: () => {
+        const rows = sql
+          .exec<{ doc_id: string; bytes: number }>(
+            'select doc_id, sum(length(data)) as bytes from updates group by doc_id',
+          )
+          .toArray()
+        return { docIds: rows.map((r) => r.doc_id), bytes: rows.reduce((n, r) => n + r.bytes, 0) }
+      },
       replace: (docId, merged) => {
         ctx.storage.transactionSync(() => {
           sql.exec('delete from updates where doc_id = ?', docId)
@@ -59,7 +75,7 @@ export class SyncRoom extends DurableObject<Env> {
         })
       },
     }
-    this.core = new RoomCore(store, (docId) => this.maybeSnapshot(docId))
+    this.core = new RoomCore(store, { onStored: (docId) => this.maybeSnapshot(docId) })
   }
 
   /** Hourly history: the doc's full state (still opaque Yjs bytes) goes to R2. */
@@ -86,6 +102,21 @@ export class SyncRoom extends DurableObject<Env> {
   }
 
   async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === PURGE_PATH && request.method === 'POST') {
+      // Only the Worker can reach this: public requests arrive with /sync/... paths.
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.close(4001, 'account deleted')
+        } catch {
+          // already closed
+        }
+      }
+      await this.ctx.storage.deleteAll()
+      // Start over as a brand-new, empty room. (If the same project id is claimed again
+      // later, by a new account, it must not see or inherit anything.)
+      this.init()
+      return new Response('purged')
+    }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected a WebSocket', { status: 426 })
     }

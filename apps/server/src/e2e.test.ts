@@ -18,8 +18,9 @@ async function api(path: string, init: RequestInit & { token?: string } = {}) {
   return fetch(`${BASE}${path}`, { ...init, headers })
 }
 
-async function signUp(): Promise<string> {
-  const email = `e2e-${crypto.randomUUID().slice(0, 8)}@example.test`
+async function signUp(
+  email = `e2e-${crypto.randomUUID().slice(0, 8)}@example.test`,
+): Promise<string> {
   const res = await api('/api/auth/sign-up/email', {
     method: 'POST',
     body: JSON.stringify({ email, password: 'correct horse battery', name: 'E2E' }),
@@ -116,6 +117,39 @@ describe.skipIf(!BASE)('end to end against a running server', () => {
     await expect(
       device(`${wsBase}/sync/project/${projectId}?ticket=${await ticket(intruder)}`),
     ).rejects.toThrow()
+  })
+
+  it('deleting an account erases its synced data and history', async () => {
+    const email = `e2e-${crypto.randomUUID().slice(0, 8)}@example.test`
+    const token = await signUp(email)
+    const projectId = crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+    expect((await api(`/api/projects/${projectId}/claim`, { method: 'POST', token })).status).toBe(
+      200,
+    )
+    const wsBase = BASE!.replace(/^http/, 'ws')
+    const pc = await device(`${wsBase}/sync/project/${projectId}?ticket=${await ticket(token)}`)
+    pc.doc.getText('body').insert(0, 'Private draft.')
+    await new Promise((r) => setTimeout(r, 300))
+    pc.close()
+
+    const del = await api('/api/auth/delete-user', {
+      method: 'POST',
+      token,
+      body: JSON.stringify({ password: 'correct horse battery' }),
+    })
+    expect(del.status).toBe(200)
+    expect((await api('/api/sync/ticket', { method: 'POST', token })).status).toBe(401)
+
+    // Same email signs up again and claims the same project id: nothing of the old data remains.
+    const again = await signUp(email)
+    expect(
+      (await api(`/api/projects/${projectId}/claim`, { method: 'POST', token: again })).status,
+    ).toBe(200)
+    const history = await api(`/api/projects/${projectId}/history/c1`, { token: again })
+    expect(((await history.json()) as { snapshots: unknown[] }).snapshots).toEqual([])
+    const fresh = await device(`${wsBase}/sync/project/${projectId}?ticket=${await ticket(again)}`)
+    expect(fresh.doc.getText('body').toString()).toBe('')
+    fresh.close()
   })
 
   it('rejects requests without a session', async () => {

@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { decodeMessage, encodeMessage, errorCode, MessageType } from './protocol'
-import { COMPACT_THRESHOLD, MemoryUpdateStore, RoomCore, type Peer } from './room'
+import { COMPACT_THRESHOLD, MemoryUpdateStore, RoomCore, type Peer, type RoomLimits } from './room'
 import { SyncSession } from './session'
 
 /** A simulated server room: a RoomCore plus its connected peers. */
 class TestRoom {
   peers = new Set<Peer>()
   core: RoomCore
-  constructor(public store = new MemoryUpdateStore()) {
-    this.core = new RoomCore(store)
+  constructor(
+    public store = new MemoryUpdateStore(),
+    private limits?: RoomLimits,
+  ) {
+    this.core = new RoomCore(store, { limits })
   }
   /** Simulates the Durable Object being evicted and restarted from storage. */
   restart() {
-    this.core = new RoomCore(this.store)
+    this.core = new RoomCore(this.store, { limits: this.limits })
   }
 }
 
@@ -241,5 +244,54 @@ describe('room safety', () => {
     const empty = Y.encodeStateAsUpdate(new Y.Doc())
     room.core.handleMessage(p, encodeMessage(MessageType.Step2, 'c1', empty), [p])
     expect(room.store.load('c1')).toEqual([])
+  })
+})
+
+describe('quotas', () => {
+  it('refuses updates past the byte limit, keeps them on the device, and accepts them later', () => {
+    const room = new TestRoom(new MemoryUpdateStore(), { maxBytes: 200, maxDocs: 10 })
+    const pc = new Device()
+    const errors: string[] = []
+    pc.session.onError((code) => errors.push(code))
+    pc.connect(room)
+    pc.type('c1', 'short')
+    pc.type('c1', 'x'.repeat(300))
+    expect(errors).toContain('quota_exceeded')
+    expect(room.core.stats().bytes).toBeLessThanOrEqual(200)
+    expect(pc.text('c1')).toBe('short' + 'x'.repeat(300)) // nothing lost locally
+
+    // Limit raised (e.g. a bigger plan): the next sync delivers the refused edit.
+    pc.disconnect()
+    const bigger = new TestRoom(room.store, { maxBytes: 10_000, maxDocs: 10 })
+    pc.connect(bigger)
+    const phone = new Device()
+    phone.connect(bigger)
+    expect(phone.text('c1')).toBe(pc.text('c1'))
+  })
+
+  it('refuses new docs past the doc limit but keeps accepting edits to existing ones', () => {
+    const room = new TestRoom(new MemoryUpdateStore(), { maxBytes: 1_000_000, maxDocs: 2 })
+    const pc = new Device()
+    const errors: string[] = []
+    pc.session.onError((code) => errors.push(code))
+    pc.connect(room)
+    pc.type('a', 'one')
+    pc.type('b', 'two')
+    pc.type('c', 'three')
+    expect(errors).toEqual(['too_many_docs'])
+    pc.type('a', ' more')
+    expect(room.core.stats().docs).toBe(2)
+    expect(errors).toEqual(['too_many_docs'])
+  })
+
+  it('counts stored bytes correctly across compaction and restarts', () => {
+    const room = new TestRoom()
+    const pc = new Device()
+    pc.connect(room)
+    for (let i = 0; i < COMPACT_THRESHOLD + 10; i++) pc.type('c1', 'x')
+    const live = room.core.stats().bytes
+    room.restart()
+    expect(room.core.stats().bytes).toBe(live)
+    expect(room.core.stats().docs).toBe(1)
   })
 })

@@ -9,7 +9,9 @@
     "types": "wrangler types",
     "typecheck": "tsc -p tsconfig.json",
     "db:migrate": "wrangler d1 migrations apply spanreed --local",
-    "db:migrate:remote": "wrangler d1 migrations apply spanreed --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply spanreed --remote",
+    "deploy:staging": "wrangler deploy --env staging",
+    "db:migrate:staging": "wrangler d1 migrations apply spanreed-staging --remote --env staging"
   },
   "dependencies": {
     "@spanreed/model": "*",

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { Menu } from '../ui/Menu'
-import { signOut, useAccount } from './account'
+import { toast } from '../ui/toast'
+import { resendVerification, signOut, useAccount } from './account'
 import styles from './AccountButton.module.css'
+import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { SignInDialog } from './SignInDialog'
 import { useSyncState, type SyncState } from './syncManager'
 
@@ -10,6 +12,7 @@ export const SYNC_LABEL: Record<SyncState, string> = {
   offline: 'Offline · saved on this device',
   syncing: 'Syncing…',
   synced: 'Synced',
+  limited: 'Sync paused: storage limit reached',
 }
 
 /** Sidebar footer: sign in, or the account with its sync state. */
@@ -18,6 +21,7 @@ export function AccountButton() {
   const state = useSyncState((s) => s.state)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
 
   if (!account) {
@@ -47,16 +51,36 @@ export function AccountButton() {
         <span className={styles.dot} data-state={state} aria-hidden="true" />
         <span className={styles.text}>
           <span className={styles.primary}>{account.email}</span>
-          <span className={styles.secondary}>{SYNC_LABEL[state]}</span>
+          <span className={styles.secondary}>
+            {account.emailVerified === false && state === 'synced'
+              ? 'Synced · email not confirmed'
+              : SYNC_LABEL[state]}
+          </span>
         </span>
       </button>
       {menuOpen && (
         <Menu
           anchor={anchor}
-          items={[{ label: 'Sign out', onSelect: () => void signOut() }]}
+          items={[
+            ...(account.emailVerified === false
+              ? [
+                  {
+                    label: 'Resend confirmation email',
+                    onSelect: () =>
+                      void resendVerification()
+                        .then(() => toast('Sent. Check your inbox for the link.'))
+                        .catch(() => toast('Couldn’t send it right now. Try again later.')),
+                  },
+                ]
+              : []),
+            { label: 'Delete account…', onSelect: () => setDeleting(true) },
+            { separator: true },
+            { label: 'Sign out', onSelect: () => void signOut() },
+          ]}
           onClose={() => setMenuOpen(false)}
         />
       )}
+      {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
     </>
   )
 }
