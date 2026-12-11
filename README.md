@@ -51,6 +51,7 @@ After changing `apps/server/wrangler.jsonc`, regenerate binding types with `npm 
 | `Ctrl+Alt+N`        | New chapter after the current one                           |
 | `Ctrl+B` / `Ctrl+I` | Bold / italic                                               |
 | `Ctrl+Enter`        | Insert a scene break                                        |
+| `Tab` / `Shift+Tab` | Indent / unindent (`Esc` then `Tab` leaves the text)        |
 | `Alt+↑` / `Alt+↓`   | Move the focused chapter in the sidebar                     |
 
 On a Mac, use `Cmd` instead of `Ctrl`.

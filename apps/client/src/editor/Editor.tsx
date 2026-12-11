@@ -1,5 +1,6 @@
-import { defaultKeymap, indentLess, insertNewlineAndIndent } from '@codemirror/commands'
+import { defaultKeymap, indentLess, insertNewlineAndIndent, insertTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { indentUnit } from '@codemirror/language'
 import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
 import { countWords } from '@spanreed/model'
@@ -77,10 +78,13 @@ export function Editor({
             { key: 'Mod-Alt-m', run: insertNote },
             { key: 'Mod-Alt-d', run: addWordToDictionary },
             { key: 'Enter', run: insertNewlineAndIndent },
-            { key: 'Shift-Tab', run: indentLess },
+            // Tab indents, like a word processor: a tab at the cursor, or every
+            // selected line. Escape then Tab still moves focus out of the editor.
+            { key: 'Tab', run: insertTab, shift: indentLess },
             ...yUndoManagerKeymap,
             ...defaultKeymap,
           ]),
+          indentUnit.of('\t'),
           EditorView.lineWrapping,
           // Keep the caret clear of the phone keyboard bar and the status pill.
           EditorView.scrollMargins.of(() => ({ bottom: 96 })),
