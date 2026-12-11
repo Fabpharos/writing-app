@@ -34,6 +34,10 @@
   letter-spacing: -0.015em;
   outline: none;
   caret-color: var(--accent);
+  /* A textarea, so long titles wrap; its height is set to fit the text. */
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .title::placeholder {

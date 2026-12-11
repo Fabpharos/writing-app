@@ -1,5 +1,5 @@
 import { updateDoc, type DocEntry } from '@spanreed/model'
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type * as Y from 'yjs'
 import { docName } from '../data/docStore'
 import { useYDoc } from '../data/hooks'
@@ -30,7 +30,7 @@ export function WritingSurface({
 }: Props) {
   const content = useYDoc(docName.content(entry.id))
   const scroller = useRef<HTMLDivElement>(null)
-  const titleRef = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
   const session = useSession()
   const [statusPinned, setStatusPinned] = useState(false)
   const syncState = useSyncState((s) => s.state)
@@ -117,8 +117,10 @@ function Dot() {
 }
 
 /**
- * Title input with local state, so typing never fights the Yjs round-trip.
+ * Title field with local state, so typing never fights the Yjs round-trip.
  * Picks up changes from elsewhere (e.g. another device) while not focused.
+ * A textarea so long titles wrap onto more lines instead of being cut off; it
+ * grows to fit, and Enter still moves to the text rather than adding a line.
  */
 function TitleField({
   inputRef,
@@ -127,7 +129,7 @@ function TitleField({
   onChange,
   onEnter,
 }: {
-  inputRef: RefObject<HTMLInputElement | null>
+  inputRef: RefObject<HTMLTextAreaElement | null>
   value: string
   placeholder: string
   onChange: (value: string) => void
@@ -137,11 +139,26 @@ function TitleField({
   const [focused, setFocused] = useState(false)
   const shown = focused ? draft : value
 
+  // Fit the height to the wrapped text, now and whenever the column width changes.
+  useLayoutEffect(() => {
+    const field = inputRef.current
+    if (!field) return
+    const fit = () => {
+      field.style.height = 'auto'
+      field.style.height = `${field.scrollHeight}px`
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(field.parentElement ?? field)
+    return () => observer.disconnect()
+  }, [inputRef, shown])
+
   return (
-    <input
+    <textarea
       ref={inputRef}
       className={styles.title}
       value={shown}
+      rows={1}
       placeholder={placeholder}
       aria-label="Title"
       onFocus={(e) => {
@@ -151,11 +168,15 @@ function TitleField({
       }}
       onBlur={() => setFocused(false)}
       onChange={(e) => {
-        setDraft(e.target.value)
-        onChange(e.target.value)
+        // A title is one line: pasted line breaks become spaces.
+        const next = e.target.value.replace(/\s*[\r\n]+\s*/g, ' ')
+        setDraft(next)
+        onChange(next)
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+        const field = e.currentTarget
+        const atEnd = field.selectionStart === field.value.length
+        if (e.key === 'Enter' || (e.key === 'ArrowDown' && atEnd)) {
           e.preventDefault()
           onEnter()
         }
