@@ -10,6 +10,7 @@ import { useActiveEditor } from './activeEditor'
 import { watchForSnapshots } from './autoSnapshot'
 import { insertNote, insertSceneBreak, toggleWrap } from './commands'
 import { findAndReplace } from './findPanel'
+import { readPosition, rememberPosition } from './lastPosition'
 import { livePreview } from './livePreview'
 import { addWordToDictionary, dictionaryExemptions } from '../spelling/spellcheck'
 import { editorHighlighting, editorTheme } from './theme'
@@ -50,11 +51,16 @@ export function Editor({
   useEffect(() => {
     const ytext = doc.getText('body')
     const undoManager = new Y.UndoManager(ytext, { captureTimeout: 600 })
+    // Pick up where you left off in this document on this device.
+    const lastPosition = readPosition(docId, ytext)
 
     const view = new EditorView({
       parent: host.current!,
       state: EditorState.create({
         doc: ytext.toString(),
+        selection: lastPosition
+          ? { anchor: lastPosition.anchor, head: lastPosition.head }
+          : undefined,
         extensions: [
           // Fiction-friendly Markdown: no setext headings (a "---" under a paragraph
           // stays a scene break) and no indented code blocks (indented prose stays prose).
@@ -90,6 +96,7 @@ export function Editor({
           }),
           placeholder(placeholderText),
           findAndReplace,
+          rememberPosition(docId, ytext, lastPosition),
           livePreview,
           dictionaryExemptions,
           modes.of(writingModeExtensions(useWritingModes.getState())),

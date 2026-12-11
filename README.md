@@ -128,6 +128,7 @@ Deploying the server now also needs the history bucket: `npx wrangler r2 bucket 
 - **Notes** (`Ctrl+Alt+M`, or the Note key on phones): writer's notes stored as Markdown comments (`<!-- like this -->`). They show as a small "note" marker, aren't counted, and never appear in exports.
 - **Typewriter scrolling** and **Dim other paragraphs** (`Ctrl+K`): keep the current line centred; fade everything but the paragraph you're on.
 - **Find and replace** (`Ctrl+F`, `Ctrl+H`, or `Ctrl+K`): searches the open chapter or note. Enter/Shift+Enter step through matches; in the replace box, Enter replaces one and Ctrl+Enter replaces all. Toggles for match case, whole words and regular expressions.
+- **Picks up where you left off**: each chapter and note reopens with the cursor and scroll position you left it at, after switching chapters or restarting the app. Remembered per device (in browser storage), and it stays on the same words if text above it changes.
 - **Dictionary** (`Ctrl+K` → Dictionary…, or `Ctrl+Alt+D` on a word): words spellcheck should skip, synced across devices. Starts with "Pokémon" and every Pokémon name; any word can be removed.
 - **Mirror to folder** (desktop app; project menu or `Ctrl+K`): keeps a live Markdown copy of the story in a folder you choose. One-way: edits made in the folder aren't read back.
 
