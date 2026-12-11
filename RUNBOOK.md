@@ -67,7 +67,7 @@ Because the app is local-first, the most common "recovery" is simply a writer's 
 ## Before public launch (still to do)
 
 - Fill in and get legal review of `apps/client/public/privacy.html` and `terms.html`.
-- Choose a real name (see PLAN.md) and domain; set `EMAIL_FROM` on that domain with SPF/DKIM.
+- Choose a real name and domain; set `EMAIL_FROM` on that domain with SPF/DKIM.
 - Error alerting (Sentry or similar), plus the uptime monitor above.
 - Code signing for desktop installers (Windows certificate; Apple Developer account for macOS).
 - Decide on `REQUIRE_EMAIL_VERIFICATION` and whether to enable Turnstile.

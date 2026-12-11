@@ -141,10 +141,10 @@ function withFrontMatter(doc: ExportDoc): string {
   return `---\n${fm.join('\n')}\n---\n\n${doc.markdown.trimEnd()}\n`
 }
 
-/** Files for one project, under `prefix`. The format PLAN.md describes: readable without the app. */
+/** Files for one project, under `prefix`. Readable without the app. */
 /**
  * The project as text files: numbered chapters and notes with front matter, plus
- * project.json (with story details). The format PLAN.md describes: readable without the app.
+ * project.json (with story details). Readable without the app.
  * Used by the Markdown export, the backup and the desktop folder mirror.
  */
 export function projectTextFiles(

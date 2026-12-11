@@ -10,3 +10,7 @@ apps/desktop/src-tauri/gen/
 Thumbs.db
 .dev-test-account
 dist-pwa/
+
+# Planning notes (kept locally, not published)
+PLAN.md
+Encrypted fanfic writing app what it takes.md

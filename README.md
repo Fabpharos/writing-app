@@ -2,7 +2,7 @@
 
 A calm, minimal writing app for fiction and fanfic. Desktop app (Tauri) + web app (PWA), local-first, with automatic sync through a Cloudflare server.
 
-> "Spanreed" is a working title. See [PLAN.md](PLAN.md) for the full development plan.
+> "Spanreed" is a working title.
 
 ## Layout
 
@@ -110,7 +110,7 @@ One-time setup:
 4. In the repository settings add secrets `TAURI_SIGNING_PRIVATE_KEY` (the private key file's contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and a variable `SPANREED_API_URL` (the deployed server URL). Add that URL to the `connect-src` list in `tauri.conf.json` too.
 5. Bump `version` in `tauri.conf.json` before tagging; the updater only offers higher versions.
 
-Unsigned Windows installers show a SmartScreen warning, and macOS builds need an Apple Developer account to be notarised (see PLAN.md, Phase 6).
+Unsigned Windows installers show a SmartScreen warning, and macOS builds need an Apple Developer account to be notarised.
 
 ## History, trash and export
 
