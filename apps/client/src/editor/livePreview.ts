@@ -12,7 +12,8 @@ import {
 /*
  * "Live preview": Markdown markers (*, **, #) are hidden except on the line(s) the
  * cursor is on, so prose reads cleanly while the file stays plain Markdown.
- * A scene-break line (*** or ---) is drawn as a centred ⁂.
+ * A scene-break line (*** or ---) is drawn as a centred ⁂. A line of underscores
+ * (___) is left as typed, for writers who want a drawn line instead.
  */
 
 class SceneBreakWidget extends WidgetType {
@@ -57,6 +58,7 @@ const hide = Decoration.replace({})
 const hideInline = Decoration.mark({ class: 'cm-md-hidden' })
 const sceneBreak = Decoration.replace({ widget: new SceneBreakWidget() })
 const sceneBreakLine = Decoration.line({ class: 'cm-scene-break-line' })
+const plainRuleLine = Decoration.line({ class: 'cm-plain-rule-line' })
 
 const headingLine = [1, 2, 3, 4, 5, 6].map((n) => Decoration.line({ class: `cm-h cm-h${n}` }))
 
@@ -91,6 +93,10 @@ function build(view: EditorView): DecorationSet {
         }
 
         if (name === 'HorizontalRule') {
+          if (state.sliceDoc(node.from, node.from + 1) === '_') {
+            decos.push(plainRuleLine.range(line.from))
+            return false
+          }
           decos.push(sceneBreakLine.range(line.from))
           if (!onActiveLine) decos.push(sceneBreak.range(node.from, node.to))
           return false

@@ -44,6 +44,15 @@ describe('parseProse', () => {
     ])
   })
 
+  it('keeps a line of underscores or dashes as text, not a scene break', () => {
+    expect(parseProse('Before.\n\n_______________\n\n———————\n\nAfter.')).toEqual([
+      { type: 'paragraph', spans: [{ text: 'Before.' }] },
+      { type: 'paragraph', spans: [{ text: '_______________' }] },
+      { type: 'paragraph', spans: [{ text: '———————' }] },
+      { type: 'paragraph', spans: [{ text: 'After.' }] },
+    ])
+  })
+
   it('does not turn a line above --- into a heading', () => {
     expect(parseProse('The end.\n---')).toEqual([
       { type: 'paragraph', spans: [{ text: 'The end.' }] },

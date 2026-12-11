@@ -35,6 +35,28 @@ describe('toggleWrap', () => {
     expect(run(toggleWrap('*'), '**bold**', 2, 6).text).toBe('***bold***')
   })
 
+  it('bolds a triple-clicked line without spilling onto the next line', () => {
+    // A triple-click selects the line and the line break after it.
+    expect(run(toggleWrap('**'), 'First line.\nSecond line.', 0, 12)).toEqual({
+      text: '**First line.**\nSecond line.',
+      selected: 'First line.',
+    })
+  })
+
+  it('formats each line of a multi-line selection separately', () => {
+    const r = run(toggleWrap('*'), 'One.\n\nTwo.\n', 0, 11)
+    expect(r.text).toBe('*One.*\n\n*Two.*\n')
+    expect(run(toggleWrap('*'), r.text, 0, 14).text).toBe('One.\n\nTwo.\n')
+  })
+
+  it('leaves spaces and indents outside the markers', () => {
+    expect(run(toggleWrap('**'), '\tShe ran ', 0, 9).text).toBe('\t**She ran** ')
+  })
+
+  it('wraps only the unformatted lines of a mixed selection', () => {
+    expect(run(toggleWrap('*'), '*One.*\nTwo.', 0, 11).text).toBe('*One.*\n*Two.*')
+  })
+
   it('inserts an empty pair with the cursor inside', () => {
     const r = run(toggleWrap('*'), 'x ', 2)
     expect(r.text).toBe('x **')

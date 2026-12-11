@@ -48,6 +48,8 @@ export const editorTheme = EditorView.theme({
   },
   '.cm-scene-break-line': { textAlign: 'center', color: 'var(--text-faint)' },
   '.cm-scene-break': { letterSpacing: '0.5em', userSelect: 'none' },
+  // A ___ line is text, not a scene break: full colour, not faint like markers.
+  '.cm-plain-rule-line span': { color: 'inherit' },
 })
 
 const highlight = HighlightStyle.define([

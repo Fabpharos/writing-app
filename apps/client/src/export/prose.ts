@@ -147,9 +147,13 @@ export function parseProse(markdown: string): Block[] {
       return
     }
     switch (node.name) {
-      case 'HorizontalRule':
-        blocks.push({ type: 'sceneBreak' })
+      case 'HorizontalRule': {
+        // *** and --- are scene breaks; a line of underscores is kept as typed.
+        const text = markdown.slice(node.from, node.to).trim()
+        if (text.startsWith('_')) blocks.push({ type: 'paragraph', spans: [{ text }] })
+        else blocks.push({ type: 'sceneBreak' })
         return
+      }
       case 'CommentBlock':
         return
       case 'Paragraph': {
