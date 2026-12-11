@@ -8,6 +8,7 @@ import {
   replaceNext,
   search,
   searchKeymap,
+  searchPanelOpen,
   SearchQuery,
   setSearchQuery,
 } from '@codemirror/search'
@@ -122,6 +123,10 @@ class FindPanel implements Panel {
     this.sync()
   }
 
+  destroy() {
+    if (panels.get(this.view) === this) panels.delete(this.view)
+  }
+
   mount() {
     this.find.select()
   }
@@ -225,7 +230,8 @@ const panels = new WeakMap<EditorView, FindPanel>()
 /** Opens find (or find and replace), starting from the selection if there is one. */
 export function openFind(view: EditorView, withReplace = false): boolean {
   wantReplace = withReplace
-  const open = panels.get(view)
+  // Only trust the stored panel while CodeMirror says it's open; a closed one lingers.
+  const open = searchPanelOpen(view.state) ? panels.get(view) : undefined
   const sel = view.state.selection.main
   const selected = view.state.sliceDoc(sel.from, sel.to)
   if (!sel.empty && !selected.includes('\n')) {
