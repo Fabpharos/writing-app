@@ -80,6 +80,16 @@ export function blocksToHtml(blocks: Block[]): string {
  */
 export const ao3Html = (markdown: string) => blocksToHtml(parseProse(markdown))
 
+const PAGE_CSS = `  body { max-width: 38em; margin: 3em auto; padding: 0 1.2em; font: 1.1rem/1.7 Georgia, 'Iowan Old Style', serif; color: #2b2a27; background: #faf9f5; }
+  h1 { font-weight: normal; margin: 3em 0 1.2em; }
+  .title { text-align: center; font-size: 2.4em; margin-top: 1em; margin-bottom: 0.3em; }
+  .byline { text-align: center; color: #6f6b63; margin-bottom: 3em; }
+  .summary { font-style: normal; color: #6f6b63; border-left: 2px solid #e6e3da; padding-left: 1em; }
+  hr { border: 0; text-align: center; margin: 2em 0; }
+  hr::after { content: '⁂'; color: #9c978d; }
+  blockquote { margin: 1em 2em; font-style: italic; }
+  p { margin: 0 0 0.9em; }`
+
 export function projectToHtml(project: ExportProject): string {
   const chapters = project.chapters
     .map(
@@ -94,15 +104,7 @@ export function projectToHtml(project: ExportProject): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(project.title)}</title>
 <style>
-  body { max-width: 38em; margin: 3em auto; padding: 0 1.2em; font: 1.1rem/1.7 Georgia, 'Iowan Old Style', serif; color: #2b2a27; background: #faf9f5; }
-  h1 { font-weight: normal; margin: 3em 0 1.2em; }
-  .title { text-align: center; font-size: 2.4em; margin-top: 1em; margin-bottom: 0.3em; }
-  .byline { text-align: center; color: #6f6b63; margin-bottom: 3em; }
-  .summary { font-style: normal; color: #6f6b63; border-left: 2px solid #e6e3da; padding-left: 1em; }
-  hr { border: 0; text-align: center; margin: 2em 0; }
-  hr::after { content: '⁂'; color: #9c978d; }
-  blockquote { margin: 1em 2em; font-style: italic; }
-  p { margin: 0 0 0.9em; }
+${PAGE_CSS}
 </style>
 </head>
 <body>
@@ -115,11 +117,36 @@ ${chapters}
 `
 }
 
+/**
+ * One chapter or note as a web page: just its text, no story title or chapter
+ * heading on the page (the title is only the page's name in the browser tab).
+ */
+export function chapterToHtml(title: string, markdown: string): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${escapeHtml(title)}</title>
+<style>
+${PAGE_CSS}
+</style>
+</head>
+<body>
+${blocksToHtml(parseProse(markdown))}
+</body>
+</html>
+`
+}
+
 // ---------------------------------------------------------------- Plain text
 
 export function blocksToText(blocks: Block[]): string {
   return blocks.map((b) => (b.type === 'sceneBreak' ? '* * *' : spansToPlain(b.spans))).join('\n\n')
 }
+
+/** One chapter or note as plain text: just its text, no headings. */
+export const chapterToText = (markdown: string): string => blocksToText(parseProse(markdown)) + '\n'
 
 export function projectToText(project: ExportProject): string {
   const parts = [project.title.toUpperCase()]
@@ -296,12 +323,60 @@ export function projectToEpub(project: ExportProject, now = new Date()): Uint8Ar
 
 // ---------------------------------------------------------------- Word (.docx)
 
-/** Builds a .docx in a book-like style. The docx library is loaded only when needed. */
-export async function projectToDocx(project: ExportProject): Promise<Blob> {
-  const { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } = await import('docx')
+type Docx = typeof import('docx')
 
+/** A chapter's text as Word paragraphs, book-style (first paragraph after a break not indented). */
+function docxBody(docx: Docx, markdown: string) {
+  const { AlignmentType, HeadingLevel, Paragraph, TextRun } = docx
   const runs = (spans: Span[]) =>
     spans.map((s) => new TextRun({ text: s.text, italics: s.em, bold: s.strong, strike: s.strike }))
+  const out: InstanceType<Docx['Paragraph']>[] = []
+  let first = true
+  for (const b of parseProse(markdown)) {
+    if (b.type === 'sceneBreak') {
+      out.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('* * *')] }))
+      first = true
+    } else if (b.type === 'heading') {
+      out.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: runs(b.spans) }))
+      first = true
+    } else {
+      out.push(
+        new Paragraph({
+          children: runs(b.spans),
+          indent: b.quote ? { left: 720, right: 720 } : first ? undefined : { firstLine: 432 },
+        }),
+      )
+      first = false
+    }
+  }
+  return out
+}
+
+function docxDocument(
+  docx: Docx,
+  title: string,
+  children: InstanceType<Docx['Paragraph']>[],
+): Promise<Blob> {
+  const doc = new docx.Document({
+    creator: 'Spanreed',
+    title,
+    styles: {
+      default: {
+        document: {
+          run: { font: 'Georgia', size: 24 }, // 12pt
+          paragraph: { spacing: { line: 360, after: 0 } }, // 1.5 lines
+        },
+      },
+    },
+    sections: [{ children }],
+  })
+  return docx.Packer.toBlob(doc)
+}
+
+/** Builds a .docx in a book-like style. The docx library is loaded only when needed. */
+export async function projectToDocx(project: ExportProject): Promise<Blob> {
+  const docx = await import('docx')
+  const { AlignmentType, HeadingLevel, Paragraph, TextRun } = docx
 
   const children = [
     new Paragraph({
@@ -320,7 +395,14 @@ export async function projectToDocx(project: ExportProject): Promise<Blob> {
   }
   for (const b of parseProse(project.details?.summary ?? '')) {
     if (b.type !== 'sceneBreak') {
-      children.push(new Paragraph({ spacing: { before: 240 }, children: runs(b.spans) }))
+      children.push(
+        new Paragraph({
+          spacing: { before: 240 },
+          children: b.spans.map(
+            (s) => new TextRun({ text: s.text, italics: s.em, bold: s.strong, strike: s.strike }),
+          ),
+        }),
+      )
     }
   }
   project.chapters.forEach((c, i) => {
@@ -331,41 +413,14 @@ export async function projectToDocx(project: ExportProject): Promise<Blob> {
         alignment: AlignmentType.CENTER,
         children: [new TextRun(chapterTitle(c, i))],
       }),
+      ...docxBody(docx, c.markdown),
     )
-    let first = true
-    for (const b of parseProse(c.markdown)) {
-      if (b.type === 'sceneBreak') {
-        children.push(
-          new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('* * *')] }),
-        )
-        first = true
-      } else if (b.type === 'heading') {
-        children.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: runs(b.spans) }))
-        first = true
-      } else {
-        children.push(
-          new Paragraph({
-            children: runs(b.spans),
-            indent: b.quote ? { left: 720, right: 720 } : first ? undefined : { firstLine: 432 },
-          }),
-        )
-        first = false
-      }
-    }
   })
+  return docxDocument(docx, project.title, children)
+}
 
-  const doc = new Document({
-    creator: 'Spanreed',
-    title: project.title,
-    styles: {
-      default: {
-        document: {
-          run: { font: 'Georgia', size: 24 }, // 12pt
-          paragraph: { spacing: { line: 360, after: 0 } }, // 1.5 lines
-        },
-      },
-    },
-    sections: [{ children }],
-  })
-  return Packer.toBlob(doc)
+/** One chapter or note as a .docx: just its text, no title or headings. */
+export async function chapterToDocx(title: string, markdown: string): Promise<Blob> {
+  const docx = await import('docx')
+  return docxDocument(docx, title, docxBody(docx, markdown))
 }

@@ -39,7 +39,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         </p>
         <p className={styles.lede}>
           Writing saved on this device stays here. Your other devices keep theirs too, but stop
-          syncing. To keep a copy of everything, use Export → Everything (backup) first.
+          syncing. To keep a copy of everything, use Export → Everything first.
         </p>
         <label className={styles.field}>
           <span>Password</span>

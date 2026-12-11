@@ -330,6 +330,7 @@ function DocRow({
     { label: 'Move down', disabled: index === count - 1, onSelect: () => move(index + 1) },
     { separator: true },
     { label: 'Version history', onSelect: () => actions.showHistory(doc.id) },
+    { label: 'Export…', onSelect: () => actions.exportDoc(doc.id) },
     ...(kind === 'chapter'
       ? [{ label: 'Copy for AO3', onSelect: () => actions.copyForAo3(doc.id) }]
       : []),

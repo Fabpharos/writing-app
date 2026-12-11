@@ -1,6 +1,7 @@
 import {
   createDoc,
   readProject,
+  type DocEntry,
   type DocKind,
   type ProjectEntry,
   type ProjectSnapshot,
@@ -18,7 +19,7 @@ import { watchDictionary } from '../spelling/dictionaryStore'
 import { addWordToDictionary } from '../spelling/spellcheck'
 import { MirrorController } from '../mirror/MirrorController'
 import { MirrorDialog } from '../mirror/MirrorDialog'
-import { ExportDialog } from '../export/ExportDialog'
+import { ExportDialog, type ExportTarget } from '../export/ExportDialog'
 import { HistoryDialog } from '../history/HistoryDialog'
 import { ToastHost } from '../ui/ToastHost'
 import { createProject, deleteForever, markOpened, purgeExpiredTrash } from './actions'
@@ -84,7 +85,7 @@ export function ProjectView({ library, projects, projectId }: Props) {
   }, [doc])
 
   const [dialog, setDialog] = useState<
-    | { type: 'export' }
+    | { type: 'export'; docId?: string }
     | { type: 'details' }
     | { type: 'goals' }
     | { type: 'dictionary' }
@@ -98,6 +99,7 @@ export function ProjectView({ library, projects, projectId }: Props) {
       showHistory: (id) => setDialog({ type: 'history', id }),
       copyForAo3: (id) => void copyForAo3(id, (html) => setDialog({ type: 'ao3', html })),
       openExport: () => setDialog({ type: 'export' }),
+      exportDoc: (id) => setDialog({ type: 'export', docId: id }),
       openDetails: () => setDialog({ type: 'details' }),
       openGoals: () => setDialog({ type: 'goals' }),
       openMirror: () => setDialog({ type: 'mirror' }),
@@ -242,6 +244,16 @@ export function ProjectView({ library, projects, projectId }: Props) {
           },
         ]
       : []),
+    ...(activeEntry
+      ? [
+          {
+            id: 'export-doc',
+            label: activeEntry.kind === 'note' ? 'Export this note…' : 'Export this chapter…',
+            hint: 'Just the text, no headings',
+            run: () => actions.exportDoc(activeEntry.id),
+          },
+        ]
+      : []),
     ...(activeEntry?.kind === 'chapter'
       ? [
           {
@@ -345,7 +357,13 @@ export function ProjectView({ library, projects, projectId }: Props) {
           <CommandPalette commands={commands} onClose={() => ui.setPaletteOpen(false)} />
         )}
         {dialog?.type === 'export' && (
-          <ExportDialog library={library} projectId={projectId} onClose={() => setDialog(null)} />
+          <ExportDialog
+            library={library}
+            projectId={projectId}
+            target={exportTarget(project, dialog.docId ?? activeEntry?.id)}
+            chapterFirst={dialog.docId !== undefined}
+            onClose={() => setDialog(null)}
+          />
         )}
         {historyEntry && (
           <HistoryDialog
@@ -372,4 +390,21 @@ export function ProjectView({ library, projects, projectId }: Props) {
       </div>
     </DocActionsContext.Provider>
   )
+}
+
+/** The chapter or note to offer as "This chapter" in Export. */
+function exportTarget(
+  project: { chapters: DocEntry[]; notes: DocEntry[] },
+  id: string | undefined,
+): ExportTarget | null {
+  if (!id) return null
+  const index = project.chapters.findIndex((c) => c.id === id)
+  const entry = index >= 0 ? project.chapters[index] : project.notes.find((n) => n.id === id)
+  if (!entry) return null
+  return {
+    id: entry.id,
+    title: entry.title,
+    kind: entry.kind === 'note' ? 'note' : 'chapter',
+    number: index + 1,
+  }
 }

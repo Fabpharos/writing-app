@@ -2,6 +2,9 @@ import { strFromU8, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import {
   ao3Html,
+  chapterToDocx,
+  chapterToHtml,
+  chapterToText,
   projectFiles,
   projectToDocx,
   projectToEpub,
@@ -109,5 +112,33 @@ describe('slug', () => {
   it('makes safe file names', () => {
     expect(slug('Crossing the Wéir!')).toBe('crossing-the-weir')
     expect(slug('???')).toBe('untitled')
+  })
+})
+
+describe('a single chapter', () => {
+  const md = 'She *never* went back.\nNot once. <!-- fix -->\n\n***\n\nLater.'
+
+  it('exports plain text with no title or headings', () => {
+    expect(chapterToText(md)).toBe('She never went back.\n\nNot once.\n\n* * *\n\nLater.\n')
+  })
+
+  it('exports a web page whose body is only the text', () => {
+    const html = chapterToHtml('The Letter', md)
+    const body = html.slice(html.indexOf('<body>'))
+    expect(html).toContain('<title>The Letter</title>')
+    expect(body).not.toContain('The Letter')
+    expect(body).not.toMatch(/<h\d/)
+    expect(body).toContain('<em>never</em>')
+    expect(body).not.toContain('fix')
+  })
+
+  it('exports a .docx with no title or heading paragraphs', async () => {
+    const blob = await chapterToDocx('The Letter', md)
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()))
+    const xml = strFromU8(files['word/document.xml']!)
+    expect(xml).toContain('never')
+    expect(xml).toContain('Later.')
+    expect(xml).not.toContain('The Letter')
+    expect(xml).not.toMatch(/w:pStyle w:val="(Title|Heading)/)
   })
 })

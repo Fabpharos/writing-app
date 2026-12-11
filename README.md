@@ -117,7 +117,8 @@ Unsigned Windows installers show a SmartScreen warning, and macOS builds need an
 
 - **Version history** (chapter menu or `Ctrl+K` → Version history): every device keeps snapshots of each chapter when you start editing, every 10 minutes while writing, and when you leave it (kept: the latest 40, then one a day for a year, then one a month). Signed-in projects also get hourly snapshots on the server (R2). Restoring saves the current text to history first.
 - **Trash**: deleted chapters and notes can be restored for 30 days, then they're deleted for good. "Delete forever" and "Empty trash" do it sooner.
-- **Export** (project menu or `Ctrl+K` → Export): Word (.docx), EPUB, a single web page, plain text, or Markdown files. "Everything (backup)" downloads every project as Markdown in one .zip.
+- **Export** (project menu or `Ctrl+K` → Export): Word (.docx), EPUB, a single web page, plain text, or Markdown files. "Everything" downloads a backup of every project as Markdown in one .zip.
+- **Export one chapter** (chapter or note menu → Export…, or `Ctrl+K` → Export this chapter): just that chapter's text, with no story title or chapter heading, as Word, a web page, plain text, or Markdown (the text exactly as written, notes included).
 - **Copy for AO3** (chapter menu or `Ctrl+K`): copies the chapter as HTML for the HTML tab of AO3's chapter editor. In exports, every line is its own paragraph, matching how the editor shows it.
 
 Deploying the server now also needs the history bucket: `npx wrangler r2 bucket create spanreed-snapshots`.

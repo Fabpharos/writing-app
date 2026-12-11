@@ -3,6 +3,9 @@ import type * as Y from 'yjs'
 import { Dialog } from '../ui/Dialog'
 import styles from './ExportDialog.module.css'
 import {
+  chapterToDocx,
+  chapterToHtml,
+  chapterToText,
   projectFiles,
   projectToDocx,
   projectToEpub,
@@ -11,9 +14,19 @@ import {
   slug,
   zip,
 } from './formats'
-import { download, loadAllProjects, loadProjectForExport } from './load'
+import { download, loadAllProjects, loadProjectForExport, readDocText } from './load'
 
 type Format = 'docx' | 'epub' | 'html' | 'txt' | 'md'
+type Scope = 'chapter' | 'story' | 'everything'
+
+/** The chapter or note that "This chapter" exports. */
+export interface ExportTarget {
+  id: string
+  title: string
+  kind: 'chapter' | 'note'
+  /** 1-based chapter number, for the file name of an untitled chapter. */
+  number: number
+}
 
 const FORMATS: { id: Format; label: string; hint: string }[] = [
   { id: 'docx', label: 'Word document', hint: '.docx · for editing, beta readers, or submitting' },
@@ -27,15 +40,29 @@ const FORMATS: { id: Format; label: string; hint: string }[] = [
   },
 ]
 
+/** For a single chapter: same choices minus the e-book, and the Markdown is one file. */
+const CHAPTER_FORMATS: typeof FORMATS = [
+  ...FORMATS.filter((f) => f.id !== 'epub' && f.id !== 'md'),
+  { id: 'md', label: 'Markdown', hint: '.md · the text exactly as written, notes included' },
+]
+
 interface Props {
   library: Y.Doc
   projectId: string
+  /** The open (or chosen) chapter or note, offered as "This chapter". */
+  target?: ExportTarget | null
+  /** Start on "This chapter" (when opened from a chapter's menu). */
+  chapterFirst?: boolean
   onClose: () => void
 }
 
-export function ExportDialog({ library, projectId, onClose }: Props) {
+export function ExportDialog({ library, projectId, target, chapterFirst, onClose }: Props) {
   const [format, setFormat] = useState<Format>('docx')
-  const [everything, setEverything] = useState(false)
+  const [scope, setScope] = useState<Scope>(target && chapterFirst ? 'chapter' : 'story')
+  const everything = scope === 'everything'
+  const formats = scope === 'chapter' ? CHAPTER_FORMATS : FORMATS
+  const chosen = formats.some((f) => f.id === format) ? format : 'docx'
+  const targetLabel = target?.kind === 'note' ? 'This note' : 'This chapter'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -55,10 +82,31 @@ export function ExportDialog({ library, projectId, onClose }: Props) {
         }
         const date = new Date().toISOString().slice(0, 10)
         download(zip(files), `spanreed-backup-${date}.zip`, 'application/zip')
+      } else if (scope === 'chapter' && target) {
+        // Just the text: no story title, chapter title or headings in the file.
+        const markdown = await readDocText(target.id)
+        const title =
+          target.title.trim() ||
+          (target.kind === 'chapter' ? `Chapter ${target.number}` : 'Untitled note')
+        const name = slug(title, target.kind)
+        switch (chosen) {
+          case 'docx':
+            download(await chapterToDocx(title, markdown), `${name}.docx`, '')
+            break
+          case 'html':
+            download(chapterToHtml(title, markdown), `${name}.html`, 'text/html')
+            break
+          case 'txt':
+            download(chapterToText(markdown), `${name}.txt`, 'text/plain')
+            break
+          case 'md':
+            download(markdown, `${name}.md`, 'text/markdown')
+            break
+        }
       } else {
         const p = await loadProjectForExport(projectId)
         const name = slug(p.title, 'story')
-        switch (format) {
+        switch (chosen) {
           case 'docx':
             download(await projectToDocx(p), `${name}.docx`, '')
             break
@@ -88,26 +136,41 @@ export function ExportDialog({ library, projectId, onClose }: Props) {
   return (
     <Dialog title="Export" onClose={onClose}>
       <div className={styles.scope} role="radiogroup" aria-label="What to export">
-        <button role="radio" aria-checked={!everything} onClick={() => setEverything(false)}>
+        {target && (
+          <button
+            role="radio"
+            aria-checked={scope === 'chapter'}
+            onClick={() => setScope('chapter')}
+          >
+            {targetLabel}
+          </button>
+        )}
+        <button role="radio" aria-checked={scope === 'story'} onClick={() => setScope('story')}>
           This story
         </button>
-        <button role="radio" aria-checked={everything} onClick={() => setEverything(true)}>
-          Everything (backup)
+        <button role="radio" aria-checked={everything} onClick={() => setScope('everything')}>
+          Everything
         </button>
       </div>
 
       {everything ? (
         <p className={styles.note}>
-          Every project as Markdown files in one .zip: chapters, notes and their order. Open them in
-          any text editor, no app needed.
+          A backup of every project as Markdown files in one .zip: chapters, notes and their order.
+          Open them in any text editor, no app needed.
         </p>
       ) : (
         <div className={styles.formats} role="radiogroup" aria-label="Format">
-          {FORMATS.map((f) => (
+          {scope === 'chapter' && (
+            <p className={styles.note}>
+              Just the text of “{target?.title.trim() || targetLabel.toLowerCase()}”, with no story
+              title or chapter heading.
+            </p>
+          )}
+          {formats.map((f) => (
             <button
               key={f.id}
               role="radio"
-              aria-checked={format === f.id}
+              aria-checked={chosen === f.id}
               className={styles.format}
               onClick={() => setFormat(f.id)}
             >
