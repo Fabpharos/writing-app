@@ -7,8 +7,8 @@
   "observability": { "enabled": true },
 
   "vars": {
-    // Public URL of this Worker (Better Auth uses it for callbacks).
-    "BETTER_AUTH_URL": "http://localhost:8787",
+    // Public URL of this Worker (Better Auth uses it for callbacks). Local dev overrides it in .dev.vars.
+    "BETTER_AUTH_URL": "https://spanreed-server.fabpharos.workers.dev",
     // Sender address for verification and password-reset emails.
     "EMAIL_FROM": "Spanreed <hello@example.com>",
     // Set to "true" to block sign-in until the email address is confirmed.
@@ -36,6 +36,9 @@
     "bindings": [{ "name": "SYNC_ROOM", "class_name": "SyncRoom" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncRoom"] }],
+
+  // Daily at 04:17 UTC: measure the snapshot bucket (src/storageGuard.ts).
+  "triggers": { "crons": ["17 4 * * *"] },
 
   // Version history: hourly snapshots of each chapter/note, written by the sync rooms.
   // Create with `wrangler r2 bucket create spanreed-snapshots` before deploying.

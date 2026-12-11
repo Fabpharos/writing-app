@@ -19,6 +19,7 @@ Always deploy to staging first, sign in from the staging web app, write on two d
 ```sh
 npx wrangler d1 create spanreed            # put the id in wrangler.jsonc
 npx wrangler r2 bucket create spanreed-snapshots
+npx wrangler r2 bucket lifecycle add spanreed-snapshots expire-old-history history/ --expire-days 180
 npx wrangler secret put BETTER_AUTH_SECRET  # long random value; never reuse between environments
 npx wrangler secret put RESEND_API_KEY      # email; without it emails are only logged
 npx wrangler secret put TURNSTILE_SECRET_KEY  # optional bot check (pair with VITE_TURNSTILE_SITE_KEY)
@@ -33,6 +34,7 @@ Rotating `BETTER_AUTH_SECRET` signs everyone out (writing is unaffected; it's on
 
 - **Uptime:** point an uptime monitor (Cloudflare Health Checks, UptimeRobot…) at `GET /api/health`. Expect `200 {"ok":true}`.
 - **Logs and errors:** Workers Logs are on (`observability.enabled`). Search for `snapshot failed`, `internal_error` and 5xx responses in the Cloudflare dashboard. Error alerting (Sentry or similar) isn't wired up yet.
+- **Snapshot storage (R2):** the bucket rule `expire-old-history` deletes snapshots older than 180 days (`npx wrangler r2 bucket lifecycle list spanreed-snapshots`). A daily cron (04:17 UTC, `src/storageGuard.ts`) totals the bucket into D1 `storage_usage`; at 9 GB rooms stop writing new snapshots and the log shows `snapshot storage over limit`. Writing and sync are unaffected. Check the latest total with `npx wrangler d1 execute spanreed --remote --command "select * from storage_usage"`. Also set a budget alert (Billing → Billable Usage, e.g. $1) so any paid usage emails you.
 - **Limits in play:** 10 auth attempts/min per IP, 120 API requests/min per IP, 50 MB and 5,000 docs per project, 500 projects per account. Change them in `wrangler.jsonc` (rate limits), `packages/sync/src/room.ts` (`DEFAULT_LIMITS`) and `apps/server/src/app.ts` (`MAX_PROJECTS_PER_USER`). Refused edits stay on the writer's device and sync once a limit is raised.
 
 ## Where data lives, and how it's backed up

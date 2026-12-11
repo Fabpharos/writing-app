@@ -2,6 +2,7 @@ import { RoomCore, type Peer, type UpdateStore } from '@spanreed/sync'
 import { DurableObject } from 'cloudflare:workers'
 import { PURGE_PATH } from './purge'
 import { ROOM_HEADER, SNAPSHOT_INTERVAL_MS, snapshotPrefix } from './rooms'
+import { snapshotsAllowed } from './storageGuard'
 
 /*
  * One instance per sync room: `project:<id>` (a project's structure + its chapters
@@ -91,13 +92,15 @@ export class SyncRoom extends DurableObject<Env> {
       now,
     )
     const state = this.core.current(docId)
+    const key = `${snapshotPrefix(room, docId)}${now}`
     this.ctx.waitUntil(
-      this.env.SNAPSHOTS.put(`${snapshotPrefix(room, docId)}${now}`, state).catch(
-        (err: unknown) => {
+      snapshotsAllowed(this.env.DB, now)
+        // Over the storage limit: skip this one; the next try is an hour away.
+        .then((allowed) => (allowed ? this.env.SNAPSHOTS.put(key, state) : null))
+        .catch((err: unknown) => {
           console.error('snapshot failed', err)
           this.lastSnapshot.delete(docId) // try again on the next edit
-        },
-      ),
+        }),
     )
   }
 
