@@ -106,7 +106,7 @@ One-time setup:
    npx tauri signer generate -w ~/.tauri/spanreed-updater.key
    ```
 2. Put the printed **public** key in `apps/desktop/src-tauri/tauri.conf.json` → `plugins.updater.pubkey`.
-3. Replace `OWNER/REPO` in `plugins.updater.endpoints` with the GitHub repository.
+3. `plugins.updater.endpoints` points at `Fabpharos/writing-app` releases; change it if the repository moves.
 4. In the repository settings add secrets `TAURI_SIGNING_PRIVATE_KEY` (the private key file's contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and a variable `SPANREED_API_URL` (the deployed server URL). Add that URL to the `connect-src` list in `tauri.conf.json` too.
 5. Bump `version` in `tauri.conf.json` before tagging; the updater only offers higher versions.
 
