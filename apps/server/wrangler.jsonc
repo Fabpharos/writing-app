@@ -26,8 +26,7 @@
     {
       "binding": "DB",
       "database_name": "spanreed",
-      // Replace with the id from `wrangler d1 create spanreed` before deploying.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d63e838d-3f6e-446b-a118-1f454263ad78",
       "migrations_dir": "migrations",
     },
   ],
