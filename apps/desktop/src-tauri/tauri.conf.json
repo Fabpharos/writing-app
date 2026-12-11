@@ -46,7 +46,9 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3NDVFMjA3MUQxNjIyQTAKUldTZ0loWWRCK0pGSjJJczRNY0w1VWZ0eldjMVBRbllZSG1hS0xpMmRIWlRoa0VwM2pBcitKVDAK",
-      "endpoints": ["https://github.com/Fabpharos/writing-app/releases/latest/download/latest.json"],
+      "endpoints": [
+        "https://github.com/Fabpharos/writing-app/releases/latest/download/latest.json"
+      ],
       "windows": {
         "installMode": "passive"
       }
