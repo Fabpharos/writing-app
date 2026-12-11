@@ -30,6 +30,7 @@ import { useActiveEditor } from '../editor/activeEditor'
 import { useWritingModes } from '../editor/writingModes'
 import { runOnEditor } from '../editor/activeEditor'
 import { insertNote } from '../editor/commands'
+import { openFind } from '../editor/findPanel'
 import { UpdateToast } from './PwaPrompts'
 import { isTauri, promptInstall, usePwa } from './pwa'
 import { Sidebar } from './Sidebar'
@@ -43,6 +44,12 @@ interface Props {
   library: Y.Doc
   projects: ProjectEntry[]
   projectId: string
+}
+
+/** Not via runOnEditor: that refocuses the text, and the find field should keep focus. */
+function findInEditor(withReplace: boolean): void {
+  const view = useActiveEditor.getState().view
+  if (view) openFind(view, withReplace)
 }
 
 const EMPTY: ProjectSnapshot = { title: '', chapters: [], notes: [], trash: [], totalWords: 0 }
@@ -196,6 +203,18 @@ export function ProjectView({ library, projects, projectId }: Props) {
       label: 'Add a note',
       hint: 'Ctrl+Alt+M',
       run: () => setTimeout(() => runOnEditor(insertNote)),
+    },
+    {
+      id: 'find',
+      label: 'Find',
+      hint: 'Ctrl+F',
+      run: () => setTimeout(() => findInEditor(false)),
+    },
+    {
+      id: 'replace',
+      label: 'Find and replace',
+      hint: 'Ctrl+H',
+      run: () => setTimeout(() => findInEditor(true)),
     },
     { id: 'export', label: 'Export…', run: actions.openExport },
     { id: 'goals', label: 'Writing goal and streak', run: actions.openGoals },

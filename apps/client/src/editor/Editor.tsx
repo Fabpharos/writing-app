@@ -9,6 +9,7 @@ import * as Y from 'yjs'
 import { useActiveEditor } from './activeEditor'
 import { watchForSnapshots } from './autoSnapshot'
 import { insertNote, insertSceneBreak, toggleWrap } from './commands'
+import { findAndReplace } from './findPanel'
 import { livePreview } from './livePreview'
 import { addWordToDictionary, dictionaryExemptions } from '../spelling/spellcheck'
 import { editorHighlighting, editorTheme } from './theme'
@@ -88,6 +89,7 @@ export function Editor({
             'aria-label': 'Chapter text',
           }),
           placeholder(placeholderText),
+          findAndReplace,
           livePreview,
           dictionaryExemptions,
           modes.of(writingModeExtensions(useWritingModes.getState())),

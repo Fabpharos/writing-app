@@ -44,6 +44,8 @@ After changing `apps/server/wrangler.jsonc`, regenerate binding types with `npm 
 | Keys                | Action                                                      |
 | ------------------- | ----------------------------------------------------------- |
 | `Ctrl+K`            | Command palette (commands, jump to chapter, switch project) |
+| `Ctrl+F` / `Ctrl+H` | Find / find and replace in the open chapter or note         |
+| `Ctrl+Alt+D`        | Add the word at the cursor to your dictionary               |
 | `Ctrl+\`            | Show/hide sidebar                                           |
 | `Ctrl+Shift+F`      | Focus mode (`Esc` to leave)                                 |
 | `Ctrl+Alt+N`        | New chapter after the current one                           |
@@ -125,6 +127,8 @@ Deploying the server now also needs the history bucket: `npx wrangler r2 bucket 
 - **Daily goal and streak** (`Ctrl+K` → Writing goal and streak): words typed per day across all your devices, a goal, a streak, and the last 30 days. The status pill shows today's count.
 - **Notes** (`Ctrl+Alt+M`, or the Note key on phones): writer's notes stored as Markdown comments (`<!-- like this -->`). They show as a small "note" marker, aren't counted, and never appear in exports.
 - **Typewriter scrolling** and **Dim other paragraphs** (`Ctrl+K`): keep the current line centred; fade everything but the paragraph you're on.
+- **Find and replace** (`Ctrl+F`, `Ctrl+H`, or `Ctrl+K`): searches the open chapter or note. Enter/Shift+Enter step through matches; in the replace box, Enter replaces one and Ctrl+Enter replaces all. Toggles for match case, whole words and regular expressions.
+- **Dictionary** (`Ctrl+K` → Dictionary…, or `Ctrl+Alt+D` on a word): words spellcheck should skip, synced across devices. Starts with "Pokémon" and every Pokémon name; any word can be removed.
 - **Mirror to folder** (desktop app; project menu or `Ctrl+K`): keeps a live Markdown copy of the story in a folder you choose. One-way: edits made in the folder aren't read back.
 
 ## Accounts and running the service
