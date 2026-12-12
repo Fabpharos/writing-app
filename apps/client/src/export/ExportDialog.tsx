@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type * as Y from 'yjs'
 import { useDocActions } from '../app/docActions'
+import { useUi } from '../app/uiStore'
 import { Dialog } from '../ui/Dialog'
 import { chapterToRtf, projectToRtf } from './rtf'
 import styles from './ExportDialog.module.css'
@@ -72,6 +73,9 @@ export function ExportDialog({ library, projectId, target, chapterFirst, onClose
   const targetLabel = target?.kind === 'note' ? 'This note' : 'This chapter'
   const copies = scope === 'chapter' && chosen === 'bbcode'
   const { copyAsBbcode } = useDocActions()
+  const hasParagraphStyle = !everything && (chosen === 'docx' || chosen === 'rtf')
+  const paragraphs = useUi((s) => s.exportParagraphs)
+  const setParagraphs = useUi((s) => s.setExportParagraphs)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -105,10 +109,10 @@ export function ExportDialog({ library, projectId, target, chapterFirst, onClose
         const name = slug(title, target.kind)
         switch (chosen) {
           case 'docx':
-            download(await chapterToDocx(title, markdown), `${name}.docx`, '')
+            download(await chapterToDocx(title, markdown, paragraphs), `${name}.docx`, '')
             break
           case 'rtf':
-            download(chapterToRtf(title, markdown), `${name}.rtf`, 'application/rtf')
+            download(chapterToRtf(title, markdown, paragraphs), `${name}.rtf`, 'application/rtf')
             break
           case 'html':
             download(chapterToHtml(title, markdown), `${name}.html`, 'text/html')
@@ -125,10 +129,10 @@ export function ExportDialog({ library, projectId, target, chapterFirst, onClose
         const name = slug(p.title, 'story')
         switch (chosen) {
           case 'docx':
-            download(await projectToDocx(p), `${name}.docx`, '')
+            download(await projectToDocx(p, paragraphs), `${name}.docx`, '')
             break
           case 'rtf':
-            download(projectToRtf(p), `${name}.rtf`, 'application/rtf')
+            download(projectToRtf(p, paragraphs), `${name}.rtf`, 'application/rtf')
             break
           case 'epub':
             download(projectToEpub(p), `${name}.epub`, 'application/epub+zip')
@@ -207,9 +211,34 @@ export function ExportDialog({ library, projectId, target, chapterFirst, onClose
         </p>
       )}
 
-      <button className={styles.primary} onClick={() => void run()} disabled={busy}>
-        {busy ? 'Preparing…' : copies ? 'Copy' : 'Download'}
-      </button>
+      <div className={styles.footer}>
+        {hasParagraphStyle && (
+          <div className={styles.option}>
+            <span id="export-paragraphs" className={styles.hint}>
+              Paragraphs
+            </span>
+            <div className={styles.scope} role="radiogroup" aria-labelledby="export-paragraphs">
+              <button
+                role="radio"
+                aria-checked={paragraphs === 'indented'}
+                onClick={() => setParagraphs('indented')}
+              >
+                Indented
+              </button>
+              <button
+                role="radio"
+                aria-checked={paragraphs === 'spaced'}
+                onClick={() => setParagraphs('spaced')}
+              >
+                Spaced apart
+              </button>
+            </div>
+          </div>
+        )}
+        <button className={styles.primary} onClick={() => void run()} disabled={busy}>
+          {busy ? 'Preparing…' : copies ? 'Copy' : 'Download'}
+        </button>
+      </div>
     </Dialog>
   )
 }

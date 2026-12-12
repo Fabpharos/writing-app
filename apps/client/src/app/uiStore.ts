@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { ParagraphStyle } from '../export/formats'
 
 interface UiState {
   activeProjectId: string | null
@@ -8,6 +9,8 @@ interface UiState {
   sidebarOpen: boolean
   focusMode: boolean
   paletteOpen: boolean
+  /** Last choice in Export, for Word and Rich Text files. */
+  exportParagraphs: ParagraphStyle
 
   openProject: (id: string) => void
   openDoc: (projectId: string, docId: string) => void
@@ -15,6 +18,7 @@ interface UiState {
   toggleSidebar: () => void
   setFocusMode: (on: boolean) => void
   setPaletteOpen: (open: boolean) => void
+  setExportParagraphs: (style: ParagraphStyle) => void
 }
 
 const startsNarrow = () =>
@@ -28,6 +32,7 @@ export const useUi = create<UiState>()(
       sidebarOpen: !startsNarrow(),
       focusMode: false,
       paletteOpen: false,
+      exportParagraphs: 'indented',
 
       openProject: (id) => set({ activeProjectId: id }),
       openDoc: (projectId, docId) =>
@@ -36,13 +41,15 @@ export const useUi = create<UiState>()(
       toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
       setFocusMode: (on) => set({ focusMode: on }),
       setPaletteOpen: (open) => set({ paletteOpen: open }),
+      setExportParagraphs: (style) => set({ exportParagraphs: style }),
     }),
     {
       name: 'spanreed:ui',
-      // Only remember where you were, not transient UI.
+      // Only remember where you were and export choices, not transient UI.
       partialize: (s) => ({
         activeProjectId: s.activeProjectId,
         activeDocByProject: s.activeDocByProject,
+        exportParagraphs: s.exportParagraphs,
       }),
     },
   ),

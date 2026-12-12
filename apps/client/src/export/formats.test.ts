@@ -172,6 +172,27 @@ describe('a single chapter', () => {
   })
 })
 
+describe('Word paragraph style', () => {
+  const xmlOf = async (blob: Blob) =>
+    strFromU8(unzipSync(new Uint8Array(await blob.arrayBuffer()))['word/document.xml']!)
+  const md = 'One.\nTwo.\nThree.'
+
+  it('indents paragraphs after the first by default', async () => {
+    const xml = await xmlOf(await chapterToDocx('One', md))
+    expect(xml.match(/w:firstLine="432"/g)).toHaveLength(2)
+    expect(xml).not.toContain('w:after="240"')
+  })
+
+  it('can space them apart instead', async () => {
+    const one = await xmlOf(await chapterToDocx('One', md, 'spaced'))
+    expect(one).not.toContain('w:firstLine')
+    expect(one.match(/w:after="240"/g)).toHaveLength(3)
+    const story = await xmlOf(await projectToDocx(project, 'spaced'))
+    expect(story).not.toContain('w:firstLine')
+    expect(story).toContain('w:after="240"')
+  })
+})
+
 describe('scene breaks typed as a line', () => {
   const md = 'Before.\n\n_______\n\nMiddle.\n\n-----\n\nAfter.'
 

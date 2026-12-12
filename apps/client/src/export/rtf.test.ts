@@ -32,6 +32,14 @@ describe('Rich Text export', () => {
     expect(rtf).not.toContain('fix')
   })
 
+  it('can space paragraphs apart instead of indenting them', () => {
+    const rtf = chapterToRtf('One', 'One.\nTwo.\n\n> Dear you.\n\n***\n\nThree.', 'spaced')
+    expect(rtf).not.toContain('\\fi432')
+    expect(rtf).toContain('\\sa240 Two.\\par')
+    expect(rtf).toContain('\\li720\\ri720\\sa240 Dear you.\\par')
+    expect(rtf).toContain('\\qc\\sa240 * * *\\par')
+  })
+
   it('has no visible title for a single chapter', () => {
     const body = rtfOf('Text.').split('\n').slice(1).join('\n')
     expect(body).not.toContain('The Letter')

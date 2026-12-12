@@ -23,6 +23,12 @@ export interface ExportProject {
   notes: ExportDoc[]
 }
 
+/**
+ * How Word and Rich Text files set paragraphs apart: an indented first line, as in
+ * novels, or a gap after each paragraph, as in most stories online.
+ */
+export type ParagraphStyle = 'indented' | 'spaced'
+
 export const chapterTitle = (doc: ExportDoc, index: number) =>
   doc.title.trim() || `Chapter ${index + 1}`
 
@@ -379,8 +385,10 @@ export function projectToEpub(project: ExportProject, now = new Date()): Uint8Ar
 
 type Docx = typeof import('docx')
 
-/** A chapter's text as Word paragraphs, book-style (first paragraph after a break not indented). */
-function docxBody(docx: Docx, markdown: string) {
+/** A chapter's text as Word paragraphs. If indented, the first one after a break isn't. */
+function docxBody(docx: Docx, markdown: string, style: ParagraphStyle) {
+  const spaced = style === 'spaced'
+  const spacing = spaced ? { after: 240 } : undefined
   const { AlignmentType, HeadingLevel, Paragraph, TextRun } = docx
   const runs = (spans: Span[]) =>
     spans.map((s) => new TextRun({ text: s.text, italics: s.em, bold: s.strong, strike: s.strike }))
@@ -391,6 +399,7 @@ function docxBody(docx: Docx, markdown: string) {
       out.push(
         new Paragraph({
           alignment: AlignmentType.CENTER,
+          spacing,
           children: [new TextRun(b.text ?? '* * *')],
         }),
       )
@@ -402,7 +411,12 @@ function docxBody(docx: Docx, markdown: string) {
       out.push(
         new Paragraph({
           children: runs(b.spans),
-          indent: b.quote ? { left: 720, right: 720 } : first ? undefined : { firstLine: 432 },
+          spacing,
+          indent: b.quote
+            ? { left: 720, right: 720 }
+            : first || spaced
+              ? undefined
+              : { firstLine: 432 },
         }),
       )
       first = false
@@ -433,7 +447,10 @@ function docxDocument(
 }
 
 /** Builds a .docx in a book-like style. The docx library is loaded only when needed. */
-export async function projectToDocx(project: ExportProject): Promise<Blob> {
+export async function projectToDocx(
+  project: ExportProject,
+  style: ParagraphStyle = 'indented',
+): Promise<Blob> {
   const docx = await import('docx')
   const { AlignmentType, HeadingLevel, Paragraph, TextRun } = docx
 
@@ -472,14 +489,18 @@ export async function projectToDocx(project: ExportProject): Promise<Blob> {
         alignment: AlignmentType.CENTER,
         children: [new TextRun(chapterTitle(c, i))],
       }),
-      ...docxBody(docx, c.markdown),
+      ...docxBody(docx, c.markdown, style),
     )
   })
   return docxDocument(docx, project.title, children)
 }
 
 /** One chapter or note as a .docx: just its text, no title or headings. */
-export async function chapterToDocx(title: string, markdown: string): Promise<Blob> {
+export async function chapterToDocx(
+  title: string,
+  markdown: string,
+  style: ParagraphStyle = 'indented',
+): Promise<Blob> {
   const docx = await import('docx')
-  return docxDocument(docx, title, docxBody(docx, markdown))
+  return docxDocument(docx, title, docxBody(docx, markdown, style))
 }
