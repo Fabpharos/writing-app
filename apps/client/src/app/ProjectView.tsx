@@ -10,8 +10,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type * as Y from 'yjs'
 import { docName } from '../data/docStore'
 import { useDocValue, useYDoc } from '../data/hooks'
-import { copyForAo3 } from '../export/ao3'
-import { Ao3Dialog } from '../export/Ao3Dialog'
+import { copyMarkup, type CopyKind } from '../export/copy'
+import { CopyDialog } from '../export/CopyDialog'
 import { StoryDetailsDialog } from '../details/StoryDetailsDialog'
 import { GoalsDialog } from '../goals/GoalsDialog'
 import { DictionaryDialog } from '../spelling/DictionaryDialog'
@@ -91,13 +91,16 @@ export function ProjectView({ library, projects, projectId }: Props) {
     | { type: 'dictionary' }
     | { type: 'mirror' }
     | { type: 'history'; id: string }
-    | { type: 'ao3'; html: string }
+    | { type: 'copy'; kind: CopyKind; markup: string }
     | null
   >(null)
-  const actions = useMemo<DocActions>(
-    () => ({
+  const actions = useMemo<DocActions>(() => {
+    const copy = (kind: CopyKind, id: string) =>
+      void copyMarkup(kind, id, (markup) => setDialog({ type: 'copy', kind, markup }))
+    return {
       showHistory: (id) => setDialog({ type: 'history', id }),
-      copyForAo3: (id) => void copyForAo3(id, (html) => setDialog({ type: 'ao3', html })),
+      copyForAo3: (id) => copy('ao3', id),
+      copyAsBbcode: (id) => copy('bbcode', id),
       openExport: () => setDialog({ type: 'export' }),
       exportDoc: (id) => setDialog({ type: 'export', docId: id }),
       openDetails: () => setDialog({ type: 'details' }),
@@ -110,9 +113,8 @@ export function ProjectView({ library, projects, projectId }: Props) {
         if (!doc) return
         for (const d of readProject(doc).trash) void deleteForever(doc, d.id)
       },
-    }),
-    [doc],
-  )
+    }
+  }, [doc])
   const historyEntry =
     dialog?.type === 'history'
       ? [...project.chapters, ...project.notes, ...project.trash].find((d) => d.id === dialog.id)
@@ -261,6 +263,12 @@ export function ProjectView({ library, projects, projectId }: Props) {
             label: 'Copy chapter for AO3',
             run: () => actions.copyForAo3(activeEntry.id),
           },
+          {
+            id: 'bbcode',
+            label: 'Copy chapter as BBCode',
+            hint: 'For forum posts',
+            run: () => actions.copyAsBbcode(activeEntry.id),
+          },
         ]
       : []),
     { id: 'new-project', label: 'New project', run: () => void newProject() },
@@ -385,7 +393,9 @@ export function ProjectView({ library, projects, projectId }: Props) {
         />
         {dialog?.type === 'goals' && <GoalsDialog onClose={() => setDialog(null)} />}
         {dialog?.type === 'dictionary' && <DictionaryDialog onClose={() => setDialog(null)} />}
-        {dialog?.type === 'ao3' && <Ao3Dialog html={dialog.html} onClose={() => setDialog(null)} />}
+        {dialog?.type === 'copy' && (
+          <CopyDialog kind={dialog.kind} markup={dialog.markup} onClose={() => setDialog(null)} />
+        )}
         <ToastHost />
       </div>
     </DocActionsContext.Provider>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseProse } from './prose'
+import { parseProse, spansToPlain } from './prose'
 
 describe('parseProse', () => {
   it('treats every line as its own paragraph', () => {
@@ -71,6 +71,14 @@ describe('parseProse', () => {
       { type: 'paragraph', spans: [{ text: 'A letter.' }], quote: true },
       { type: 'paragraph', spans: [{ text: 'See the map.' }] },
     ])
+  })
+
+  it('keeps square brackets that are not links', () => {
+    const plain = (md: string) =>
+      parseProse(md).map((b) => (b.type === 'sceneBreak' ? '' : spansToPlain(b.spans)))
+    expect(plain('[Level up!] She *grinned*.')).toEqual(['[Level up!] She grinned.'])
+    expect(plain('[He *never* left] [1][2]')).toEqual(['[He never left] [1][2]'])
+    expect(plain('See [the *old* map](http://x "Map").')).toEqual(['See the old map.'])
   })
 
   it('leaves writer notes out', () => {

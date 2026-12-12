@@ -165,6 +165,51 @@ export function projectToText(project: ExportProject): string {
   return parts.join('\n') + '\n'
 }
 
+// ---------------------------------------------------------------- BBCode (forums)
+
+function spansToBbcode(spans: Span[]): string {
+  return spans
+    .map((s) => {
+      let t = s.text
+      if (s.strike) t = `[s]${t}[/s]`
+      if (s.em) t = `[i]${t}[/i]`
+      if (s.strong) t = `[b]${t}[/b]`
+      return t
+    })
+    .join('')
+}
+
+/** Heading sizes as a percentage of normal text, which is how phpBB reads [size]. */
+const bbcodeSize = (level: number) => (level === 1 ? 150 : level === 2 ? 130 : 115)
+
+/**
+ * One chapter or note as BBCode, for pasting into a phpBB-style forum. Only tags
+ * such forums have by default, so scene breaks are plain text ([hr] and [center]
+ * are add-ons) and paragraphs are separated by a blank line. Any BBCode typed in
+ * the text itself is passed through.
+ */
+export function chapterToBbcode(markdown: string): string {
+  const out: string[] = []
+  let quote: string[] = []
+  const endQuote = () => {
+    if (quote.length) out.push(`[quote]${quote.join('\n\n')}[/quote]`)
+    quote = []
+  }
+  for (const b of parseProse(markdown)) {
+    if (b.type === 'paragraph' && b.quote) {
+      quote.push(spansToBbcode(b.spans))
+      continue
+    }
+    endQuote()
+    if (b.type === 'sceneBreak') out.push(b.text ?? '* * *')
+    else if (b.type === 'heading')
+      out.push(`[size=${bbcodeSize(b.level)}]${spansToBbcode(b.spans)}[/size]`)
+    else out.push(spansToBbcode(b.spans))
+  }
+  endQuote()
+  return out.join('\n\n')
+}
+
 // ---------------------------------------------------------------- Markdown zip
 
 const yamlString = (s: string) => JSON.stringify(s) // JSON strings are valid YAML

@@ -120,6 +120,7 @@ Unsigned Windows installers show a SmartScreen warning, and macOS builds need an
 - **Export** (project menu or `Ctrl+K` → Export): Word (.docx), EPUB, a single web page, plain text, or Markdown files. Scene breaks typed as `___` or `---` are exported as typed; `***` uses each format's own break. "Everything" downloads a backup of every project as Markdown in one .zip.
 - **Export one chapter** (chapter or note menu → Export…, or `Ctrl+K` → Export this chapter): just that chapter's text, with no story title or chapter heading, as Word, a web page, plain text, or Markdown (the text exactly as written, notes included).
 - **Copy for AO3** (chapter menu or `Ctrl+K`): copies the chapter as HTML for the HTML tab of AO3's chapter editor. In exports, every line is its own paragraph, matching how the editor shows it.
+- **Copy as BBCode** (chapter menu, `Ctrl+K`, or Export → This chapter): copies the text for a phpBB-style forum post or message, with italics, bold, strikethrough, headings (`[size]`) and quotes as BBCode. Scene breaks are plain text and aren't centred, because forums don't all have a tag for that. BBCode you type yourself, like `[u]…[/u]`, is passed through.
 
 Deploying the server now also needs the history bucket: `npx wrangler r2 bucket create spanreed-snapshots`.
 

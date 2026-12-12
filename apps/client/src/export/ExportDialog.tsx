@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type * as Y from 'yjs'
+import { useDocActions } from '../app/docActions'
 import { Dialog } from '../ui/Dialog'
 import styles from './ExportDialog.module.css'
 import {
@@ -16,7 +17,7 @@ import {
 } from './formats'
 import { download, loadAllProjects, loadProjectForExport, readDocText } from './load'
 
-type Format = 'docx' | 'epub' | 'html' | 'txt' | 'md'
+type Format = 'docx' | 'epub' | 'html' | 'txt' | 'md' | 'bbcode'
 type Scope = 'chapter' | 'story' | 'everything'
 
 /** The chapter or note that "This chapter" exports. */
@@ -40,10 +41,14 @@ const FORMATS: { id: Format; label: string; hint: string }[] = [
   },
 ]
 
-/** For a single chapter: same choices minus the e-book, and the Markdown is one file. */
+/**
+ * For a single chapter: same choices minus the e-book, the Markdown is one file, and
+ * BBCode, which is copied for pasting rather than downloaded.
+ */
 const CHAPTER_FORMATS: typeof FORMATS = [
   ...FORMATS.filter((f) => f.id !== 'epub' && f.id !== 'md'),
   { id: 'md', label: 'Markdown', hint: '.md · the text exactly as written, notes included' },
+  { id: 'bbcode', label: 'Copy as BBCode', hint: 'for pasting into a forum post or message' },
 ]
 
 interface Props {
@@ -63,10 +68,17 @@ export function ExportDialog({ library, projectId, target, chapterFirst, onClose
   const formats = scope === 'chapter' ? CHAPTER_FORMATS : FORMATS
   const chosen = formats.some((f) => f.id === format) ? format : 'docx'
   const targetLabel = target?.kind === 'note' ? 'This note' : 'This chapter'
+  const copies = scope === 'chapter' && chosen === 'bbcode'
+  const { copyAsBbcode } = useDocActions()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const run = async () => {
+    if (copies && target) {
+      onClose()
+      copyAsBbcode(target.id)
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -188,7 +200,7 @@ export function ExportDialog({ library, projectId, target, chapterFirst, onClose
       )}
 
       <button className={styles.primary} onClick={() => void run()} disabled={busy}>
-        {busy ? 'Preparing…' : 'Download'}
+        {busy ? 'Preparing…' : copies ? 'Copy' : 'Download'}
       </button>
     </Dialog>
   )

@@ -2,6 +2,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import {
   ao3Html,
+  chapterToBbcode,
   chapterToDocx,
   chapterToHtml,
   chapterToText,
@@ -44,6 +45,34 @@ describe('AO3 HTML', () => {
 
   it('escapes special characters', () => {
     expect(ao3Html('Wren & Aster <3')).toBe('<p>Wren &amp; Aster &lt;3</p>')
+  })
+})
+
+describe('BBCode', () => {
+  it('marks italics, bold and strikethrough, with a blank line between paragraphs', () => {
+    expect(chapterToBbcode('She *never* went **back**, ~~ever~~.\nNot once. <!-- fix -->')).toBe(
+      'She [i]never[/i] went [b]back[/b], [s]ever[/s].\n\nNot once.',
+    )
+  })
+
+  it('nests bold italics properly', () => {
+    expect(chapterToBbcode('***now***')).toBe('[b][i]now[/i][/b]')
+  })
+
+  it('sizes headings and writes scene breaks as text', () => {
+    expect(chapterToBbcode('# One\n\n## Two\n\nA.\n\n***\n\nB.\n\n_______\n\nC.')).toBe(
+      '[size=150]One[/size]\n\n[size=130]Two[/size]\n\nA.\n\n* * *\n\nB.\n\n_______\n\nC.',
+    )
+  })
+
+  it('keeps consecutive quoted lines in one quote', () => {
+    expect(chapterToBbcode('> Dear *you*,\n> Come home.\n\nShe folded it.')).toBe(
+      '[quote]Dear [i]you[/i],\n\nCome home.[/quote]\n\nShe folded it.',
+    )
+  })
+
+  it('leaves special characters and typed BBCode alone', () => {
+    expect(chapterToBbcode('Wren & Aster <3 [u]always[/u]')).toBe('Wren & Aster <3 [u]always[/u]')
   })
 })
 

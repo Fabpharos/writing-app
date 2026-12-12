@@ -42,6 +42,7 @@ function inline(
     if (b > a) out.push({ text: src.slice(a, b), ...marks })
   }
   for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.from < from || child.to > to) continue // outside the part being read
     push(pos, child.from)
     pos = child.to
     switch (child.name) {
@@ -56,7 +57,12 @@ function inline(
         break
       case 'Link':
       case 'Image': {
-        // Keep the link text, drop the URL.
+        // Square brackets with no address, like [this], are just text: keep them.
+        if (!child.getChild('URL')) {
+          inline(child, src, marks, out)
+          break
+        }
+        // A real link: keep its text, drop the URL.
         const marksInside = [...childNodes(child)].filter((c) => c.name === 'LinkMark')
         if (marksInside.length >= 2)
           inline(child, src, marks, out, marksInside[0]!.to, marksInside[1]!.from)
@@ -73,10 +79,12 @@ function inline(
       case 'HardBreak':
         out.push(BREAK)
         break
+      case 'LinkMark':
+        if (node.name === 'Link' || node.name === 'Image') push(child.from, child.to)
+        break
       case 'Comment': // writer's notes stay out of exports
       case 'EmphasisMark':
       case 'StrikethroughMark':
-      case 'LinkMark':
       case 'URL':
       case 'HeaderMark':
       case 'QuoteMark':

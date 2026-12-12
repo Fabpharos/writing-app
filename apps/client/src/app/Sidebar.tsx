@@ -332,7 +332,10 @@ function DocRow({
     { label: 'Version history', onSelect: () => actions.showHistory(doc.id) },
     { label: 'Export…', onSelect: () => actions.exportDoc(doc.id) },
     ...(kind === 'chapter'
-      ? [{ label: 'Copy for AO3', onSelect: () => actions.copyForAo3(doc.id) }]
+      ? [
+          { label: 'Copy for AO3', onSelect: () => actions.copyForAo3(doc.id) },
+          { label: 'Copy as BBCode', onSelect: () => actions.copyAsBbcode(doc.id) },
+        ]
       : []),
     { separator: true },
     {
