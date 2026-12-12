@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type * as Y from 'yjs'
 import { useDocActions } from '../app/docActions'
 import { Dialog } from '../ui/Dialog'
+import { chapterToRtf, projectToRtf } from './rtf'
 import styles from './ExportDialog.module.css'
 import {
   chapterToDocx,
@@ -17,7 +18,7 @@ import {
 } from './formats'
 import { download, loadAllProjects, loadProjectForExport, readDocText } from './load'
 
-type Format = 'docx' | 'epub' | 'html' | 'txt' | 'md' | 'bbcode'
+type Format = 'docx' | 'rtf' | 'epub' | 'html' | 'txt' | 'md' | 'bbcode'
 type Scope = 'chapter' | 'story' | 'everything'
 
 /** The chapter or note that "This chapter" exports. */
@@ -31,6 +32,7 @@ export interface ExportTarget {
 
 const FORMATS: { id: Format; label: string; hint: string }[] = [
   { id: 'docx', label: 'Word document', hint: '.docx · for editing, beta readers, or submitting' },
+  { id: 'rtf', label: 'Rich Text', hint: '.rtf · opens in almost any word processor' },
   { id: 'epub', label: 'E-book', hint: '.epub · read it on a phone, tablet or e-reader' },
   { id: 'html', label: 'Web page', hint: '.html · one page you can open in any browser' },
   { id: 'txt', label: 'Plain text', hint: '.txt · no formatting' },
@@ -105,6 +107,9 @@ export function ExportDialog({ library, projectId, target, chapterFirst, onClose
           case 'docx':
             download(await chapterToDocx(title, markdown), `${name}.docx`, '')
             break
+          case 'rtf':
+            download(chapterToRtf(title, markdown), `${name}.rtf`, 'application/rtf')
+            break
           case 'html':
             download(chapterToHtml(title, markdown), `${name}.html`, 'text/html')
             break
@@ -121,6 +126,9 @@ export function ExportDialog({ library, projectId, target, chapterFirst, onClose
         switch (chosen) {
           case 'docx':
             download(await projectToDocx(p), `${name}.docx`, '')
+            break
+          case 'rtf':
+            download(projectToRtf(p), `${name}.rtf`, 'application/rtf')
             break
           case 'epub':
             download(projectToEpub(p), `${name}.epub`, 'application/epub+zip')
