@@ -21,7 +21,8 @@ export interface Span {
 export type Block =
   | { type: 'paragraph'; spans: Span[]; quote?: boolean }
   | { type: 'heading'; level: number; spans: Span[] }
-  | { type: 'sceneBreak' }
+  /** `text` is set for a break typed as a line (___ or ---): exports keep it as typed. */
+  | { type: 'sceneBreak'; text?: string }
 
 const parser = baseParser.configure([Strikethrough, { remove: ['SetextHeading', 'IndentedCode'] }])
 
@@ -148,10 +149,8 @@ export function parseProse(markdown: string): Block[] {
     }
     switch (node.name) {
       case 'HorizontalRule': {
-        // *** and --- are scene breaks; a line of underscores is kept as typed.
         const text = markdown.slice(node.from, node.to).trim()
-        if (text.startsWith('_')) blocks.push({ type: 'paragraph', spans: [{ text }] })
-        else blocks.push({ type: 'sceneBreak' })
+        blocks.push(text.startsWith('*') ? { type: 'sceneBreak' } : { type: 'sceneBreak', text })
         return
       }
       case 'CommentBlock':

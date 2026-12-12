@@ -54,8 +54,11 @@ function spansToHtml(spans: Span[]): string {
     .join('')
 }
 
-/** Body HTML for blocks. Also valid XHTML (for EPUB). */
-export function blocksToHtml(blocks: Block[]): string {
+/**
+ * Body HTML for blocks. Also valid XHTML (for EPUB). `centred` is the attribute that
+ * centres a scene break typed as a line of underscores or dashes.
+ */
+export function blocksToHtml(blocks: Block[], centred = 'class="scene-break"'): string {
   const out: string[] = []
   let inQuote = false
   for (const b of blocks) {
@@ -64,7 +67,8 @@ export function blocksToHtml(blocks: Block[]): string {
       out.push(quote ? '<blockquote>' : '</blockquote>')
       inQuote = quote
     }
-    if (b.type === 'sceneBreak') out.push('<hr />')
+    if (b.type === 'sceneBreak')
+      out.push(b.text ? `<p ${centred}>${escapeHtml(b.text)}</p>` : '<hr />')
     else if (b.type === 'heading') {
       const level = Math.min(6, b.level + 1) // the chapter title is the h1
       out.push(`<h${level}>${spansToHtml(b.spans)}</h${level}>`)
@@ -76,9 +80,10 @@ export function blocksToHtml(blocks: Block[]): string {
 
 /**
  * HTML for pasting into AO3's "HTML" editor: only tags AO3 allows, one paragraph
- * per line, scene breaks as <hr />. The chapter title goes in AO3's own field.
+ * per line, scene breaks as <hr /> (or as typed, for ___ and ---). AO3 drops page
+ * styles, so those are centred with `align`. The chapter title goes in AO3's own field.
  */
-export const ao3Html = (markdown: string) => blocksToHtml(parseProse(markdown))
+export const ao3Html = (markdown: string) => blocksToHtml(parseProse(markdown), 'align="center"')
 
 const PAGE_CSS = `  body { max-width: 38em; margin: 3em auto; padding: 0 1.2em; font: 1.1rem/1.7 Georgia, 'Iowan Old Style', serif; color: #2b2a27; background: #faf9f5; }
   h1 { font-weight: normal; margin: 3em 0 1.2em; }
@@ -87,6 +92,7 @@ const PAGE_CSS = `  body { max-width: 38em; margin: 3em auto; padding: 0 1.2em; 
   .summary { font-style: normal; color: #6f6b63; border-left: 2px solid #e6e3da; padding-left: 1em; }
   hr { border: 0; text-align: center; margin: 2em 0; }
   hr::after { content: '⁂'; color: #9c978d; }
+  .scene-break { text-align: center; margin: 2em 0; overflow-wrap: anywhere; }
   blockquote { margin: 1em 2em; font-style: italic; }
   p { margin: 0 0 0.9em; }`
 
@@ -142,7 +148,9 @@ ${blocksToHtml(parseProse(markdown))}
 // ---------------------------------------------------------------- Plain text
 
 export function blocksToText(blocks: Block[]): string {
-  return blocks.map((b) => (b.type === 'sceneBreak' ? '* * *' : spansToPlain(b.spans))).join('\n\n')
+  return blocks
+    .map((b) => (b.type === 'sceneBreak' ? (b.text ?? '* * *') : spansToPlain(b.spans)))
+    .join('\n\n')
 }
 
 /** One chapter or note as plain text: just its text, no headings. */
@@ -231,9 +239,10 @@ ${body}
 const EPUB_CSS = `body { font-family: serif; line-height: 1.5; }
 h1 { font-weight: normal; text-align: center; margin: 2em 0 1.5em; }
 p { margin: 0; text-indent: 1.5em; }
-h1 + p, hr + p, blockquote + p { text-indent: 0; }
+h1 + p, hr + p, p.scene-break + p, blockquote + p { text-indent: 0; }
 hr { border: 0; margin: 1.2em 0; text-align: center; }
 hr::after { content: '* * *'; }
+p.scene-break { margin: 1.2em 0; text-align: center; text-indent: 0; }
 blockquote { margin: 1em 1.5em; font-style: italic; }
 .title-page { text-align: center; margin-top: 30%; }
 .title-page h1 { font-size: 2em; }
@@ -334,7 +343,12 @@ function docxBody(docx: Docx, markdown: string) {
   let first = true
   for (const b of parseProse(markdown)) {
     if (b.type === 'sceneBreak') {
-      out.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('* * *')] }))
+      out.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [new TextRun(b.text ?? '* * *')],
+        }),
+      )
       first = true
     } else if (b.type === 'heading') {
       out.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: runs(b.spans) }))

@@ -142,3 +142,35 @@ describe('a single chapter', () => {
     expect(xml).not.toMatch(/w:pStyle w:val="(Title|Heading)/)
   })
 })
+
+describe('scene breaks typed as a line', () => {
+  const md = 'Before.\n\n_______\n\nMiddle.\n\n-----\n\nAfter.'
+
+  it('keeps underscores and dashes in plain text', () => {
+    expect(chapterToText(md)).toBe('Before.\n\n_______\n\nMiddle.\n\n-----\n\nAfter.\n')
+  })
+
+  it('keeps them, centred, in HTML and for AO3', () => {
+    const html = chapterToHtml('One', md)
+    expect(html).toContain('<p class="scene-break">_______</p>')
+    expect(html).toContain('<p class="scene-break">-----</p>')
+    expect(html).not.toContain('<hr />')
+    expect(ao3Html(md)).toContain('<p align="center">_______</p>')
+  })
+
+  it('keeps them in Word and EPUB', async () => {
+    const blob = await chapterToDocx('One', md)
+    const doc = unzipSync(new Uint8Array(await blob.arrayBuffer()))
+    const xml = strFromU8(doc['word/document.xml']!)
+    expect(xml).toContain('_______')
+    expect(xml).toContain('-----')
+    expect(xml).not.toContain('* * *')
+
+    const chapters = [{ id: 'x', title: 'One', markdown: md }]
+    const epub = unzipSync(projectToEpub({ title: 'T', chapters, notes: [] }))
+    const pages = Object.entries(epub).filter(([name]) => name.endsWith('.xhtml'))
+    const all = pages.map(([, bytes]) => strFromU8(bytes)).join('')
+    expect(all).toContain('<p class="scene-break">_______</p>')
+    expect(all).toContain('<p class="scene-break">-----</p>')
+  })
+})
