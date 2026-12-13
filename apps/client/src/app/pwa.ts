@@ -1,5 +1,6 @@
 import { Workbox } from 'workbox-window'
 import { create } from 'zustand'
+import { downloadAndInstall, type DesktopUpdate } from './desktopUpdate'
 
 /*
  * App updates and installation.
@@ -40,13 +41,12 @@ export const isIOS = () =>
 
 let workbox: Workbox | null = null
 
-type DesktopUpdate = { downloadAndInstall(): Promise<void> }
 let desktopUpdate: DesktopUpdate | null = null
 
 async function checkDesktopUpdate() {
   try {
     const { check } = await import('@tauri-apps/plugin-updater')
-    const update = await check()
+    const update = await check({ timeout: 30_000 })
     if (update) {
       desktopUpdate = update
       usePwa.setState({ updateReady: true })
@@ -82,10 +82,14 @@ export function initPwa(): void {
   setInterval(() => void workbox?.update(), 60 * 60 * 1000)
 }
 
-/** Switches to the new version. Everything is already saved, so a reload is safe. */
-export async function applyUpdate(): Promise<void> {
+/**
+ * Switches to the new version. Everything is already saved, so a reload is safe.
+ * On desktop this downloads it first: `onProgress` gets the percentage, and it
+ * rejects if the download fails or stalls, so the writer can try again.
+ */
+export async function applyUpdate(onProgress: (percent: number) => void): Promise<void> {
   if (desktopUpdate) {
-    await desktopUpdate.downloadAndInstall()
+    await downloadAndInstall(desktopUpdate, onProgress)
     const { relaunch } = await import('@tauri-apps/plugin-process')
     await relaunch()
     return

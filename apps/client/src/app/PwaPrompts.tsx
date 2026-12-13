@@ -2,23 +2,43 @@ import { useState } from 'react'
 import { applyUpdate, dismissIosHint, isIOS, isStandalone, isTauri, usePwa } from './pwa'
 import styles from './PwaPrompts.module.css'
 
-/** A quiet bar shown when a new version of the web app is ready. */
+/** A quiet bar shown when a new version of the app is ready. */
 export function UpdateToast() {
   const ready = usePwa((s) => s.updateReady)
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [percent, setPercent] = useState<number | null>(null)
   if (!ready) return null
   return (
     <div className={styles.toast} role="status">
-      <span>A new version of Spanreed is ready.</span>
+      <span>
+        {failed
+          ? 'The update didn’t download. Check your connection and try again.'
+          : 'A new version of Spanreed is ready.'}
+      </span>
       <button
         className={styles.action}
         disabled={busy}
         onClick={() => {
           setBusy(true)
-          applyUpdate().catch(() => setBusy(false))
+          setFailed(false)
+          setPercent(null)
+          applyUpdate(setPercent).catch((err: unknown) => {
+            console.error(err)
+            setBusy(false)
+            setFailed(true)
+          })
         }}
       >
-        {busy ? 'Updating…' : isTauri ? 'Restart' : 'Reload'}
+        {busy
+          ? percent === null
+            ? 'Updating…'
+            : `Updating… ${percent}%`
+          : failed
+            ? 'Try again'
+            : isTauri
+              ? 'Restart'
+              : 'Reload'}
       </button>
     </div>
   )
